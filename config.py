@@ -44,6 +44,13 @@ CONFIG_DEFAULT: dict[str, GSC] = {
         ),
         data=False,
     ),
+    "filter_self_at": GsBoolConfig(
+        title="过滤@自身",
+        desc=(
+            "开启后 mentions 里指向本机的 @ 直接丢弃，也不再为 @ 事件补 @本机 段。"
+        ),
+        data=False,
+    ),
     "reconnect_interval": GsIntConfig(
         title="重连间隔 (ms)",
         desc="QQ 官方 WebSocket 断开后等多少毫秒重连；0 表示断开立刻重连。",
@@ -408,6 +415,7 @@ def get_qqbotuid_configs() -> list["QQBotUIDConfig"]:
                 client_name=base.client_name,
                 ignore_bot_message=base.ignore_bot_message,
                 filter_only_at_other_bot=base.filter_only_at_other_bot,
+                filter_self_at=base.filter_self_at,
             )
         )
     return configs
@@ -433,6 +441,7 @@ class QQBotUIDConfig:
     client_name: str = "QQBotUID"
     ignore_bot_message: bool = True
     filter_only_at_other_bot: bool = False
+    filter_self_at: bool = False
     daemon_mode: bool = False
     core_host: str = "127.0.0.1"
     core_port: int = 8765
@@ -482,6 +491,7 @@ class QQBotUIDConfig:
             client_name=_cfg_str(advanced_config, "client_name", "QQBotUID"),
             ignore_bot_message=bool(qqbotuid_config.get_config("ignore_bot_message").data),
             filter_only_at_other_bot=bool(qqbotuid_config.get_config("filter_only_at_other_bot").data),
+            filter_self_at=bool(qqbotuid_config.get_config("filter_self_at").data),
             daemon_mode=bool(qqbotuid_config.get_config("daemon_mode").data),
             core_host=_cfg_str(qqbotuid_config, "core_host", "127.0.0.1"),
             core_port=_cfg_int(qqbotuid_config, "core_port", 8765),

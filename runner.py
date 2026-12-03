@@ -763,6 +763,7 @@ class QQBotUID:
             self.config.appid,
             await self.group_name(payload),
             await fallback_nickname(payload.get("d") or {}, self.config.platform_bot_id),
+            filter_self_at=self.config.filter_self_at,
         )
         if receive is not None:
             # debug 下打印原始事件
@@ -924,6 +925,7 @@ class QQBotUID:
             self.config.appid,
             await self.group_name(body),
             await fallback_nickname(body.get("d") or {}, self.config.platform_bot_id),
+            filter_self_at=self.config.filter_self_at,
         )
         if receive is not None:
             logger.debug(

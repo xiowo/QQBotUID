@@ -698,6 +698,7 @@ def event_to_receive(
     appid: str,
     group_name: str = "",
     nickname: str = "",
+    filter_self_at: bool = False,
 ) -> Optional[MessageReceive]:
     event_type = str(payload.get("t") or "")
     d = payload.get("d") or {}
@@ -812,12 +813,15 @@ def event_to_receive(
                 continue
             mid = mention.get("member_openid") or mention.get("id")
             if mention.get("is_you"):
-                content.append(Message(type="at", data=bot_self_id))
+                if not filter_self_at:
+                    content.append(Message(type="at", data=bot_self_id))
             elif mid:
                 content.append(Message(type="at", data=str(mid)))
 
-    if event_type in {"GROUP_AT_MESSAGE_CREATE", "AT_MESSAGE_CREATE"} and not any(
-        msg.type == "at" and str(msg.data) == str(bot_self_id) for msg in content
+    if (
+        not filter_self_at
+        and event_type in {"GROUP_AT_MESSAGE_CREATE", "AT_MESSAGE_CREATE"}
+        and not any(msg.type == "at" and str(msg.data) == str(bot_self_id) for msg in content)
     ):
         content.insert(0, Message(type="at", data=bot_self_id))
 
