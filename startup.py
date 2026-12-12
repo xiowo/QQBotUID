@@ -175,7 +175,7 @@ async def _stop_previous() -> None:
     await previous.stop()
 
 
-@on_core_start(priority=20)
+@on_core_start(priority=-1000)
 async def start_qqbotuid() -> None:
     await _stop_previous()
     write_command_snapshot()
