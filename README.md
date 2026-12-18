@@ -18,7 +18,7 @@
 - **⌨️ 流式与输入状态**: 私聊可开流式分片下发（内容短时自动对半分，失败自动回退普通消息）；可开收到私聊后先发「正在输入」状态。
 - **↩️ 引用与撤回**: 入站解析被引用消息的正文与图片；出站支持引用回复、主动撤回，并按 `echo` 回传消息 ID。
 - **🛡️ 禁言 / 解禁**: 支持核心下发的 `excute_ban_user`，秒数为 0 即解禁。
-- **👮 群管与菜单**: 踢人、禁言状态、机器人身份、群列表、入群申请审批、群黑名单、自定义菜单、指令面板都封装好了，通过控制帧 `gscore_qqbot_admin_request` 按 `action` 调用（见下文）。
+- **👮 群管与菜单**: 踢人、禁言状态、机器人身份、群列表、群公告、入群申请审批、群黑名单、自定义菜单、指令面板都封装好了，通过控制帧 `gscore_qqbot_admin_request` 按 `action` 调用（见下文）。
 - **🔗 分享链接**: 通过控制帧 `gscore_qqbot_share_link_request` 生成「加机器人好友」的链接，`callback_data` 会随好友添加事件回传，用来区分渠道 / 邀请码（仅 Webhook 模式能收到回调）。
 - **📡 元事件上报**: 进群、退群、机器人被拉进群 / 被踢出群、入群申请、好友增删（带来源场景与 `callback_data`）、群消息开关、频道与论坛事件都转成核心的 meta 事件。
 - **🏛️ 频道**: 频道消息走 `/channels`，支持收发消息与频道事件；**频道私信（`/dms`）不支持**。
@@ -492,6 +492,7 @@ if payload.get("ok"):
 | `bot_state` | `group_openid` | 机器人在群里的身份（是否管理员） |
 | `group_list` | 无 | 机器人所在的群列表，已自动翻页 |
 | `join_requests` | `group_openid` | 入群申请列表 |
+| `announces` | `group_openid` | 群公告列表，已自动翻页 |
 | `approve` | `group_openid`、`member_openid`、`join_request_id` | 无 |
 | `decline` | `group_openid`、`member_openid`、`join_request_id`、`reason`、`add_to_blacklist` | 无 |
 | `blacklist` | `group_openid` | 群黑名单 |

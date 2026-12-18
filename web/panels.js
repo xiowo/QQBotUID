@@ -185,7 +185,7 @@
       }).join('') : '<div class="empty">' + (state.appid ? '这个场景还没有面板，点击「新建」开始配置。' : '请先在 Bot 管理中扫码绑定机器人。') + '</div>';
       $('panelMore').hidden = !state.cursor;
     }
-    async function loadList(more) {
+    async function loadList(more, autoOpen) {
       var cursor = more ? state.cursor : '';
       var data = await ui.api(base() + '?scope=' + state.scope + '&limit=20' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
       var list = listOf(data);
@@ -195,6 +195,7 @@
       if (state.cursor === cursor) state.cursor = '';
       state.loaded = true;
       renderList();
+      if (autoOpen && !state.id && state.list.length && !dirty()) await readDetail(idOf(state.list[0]));
     }
     async function loadMenu() {
       var appid = state.appid;
@@ -207,7 +208,7 @@
       return work(async function () {
         if (!state.appid) return;
         if (isMenu()) { await loadMenu(); notice('已刷新全局菜单'); }
-        else { await loadList(false); notice('已刷新面板列表'); }
+        else { await loadList(false, true); notice('已刷新面板列表'); }
       });
     }
     async function readDetail(id) {
@@ -343,7 +344,7 @@
       confirmRemote('删除指令面板？', '面板「' + ($('panelRemark').value || state.id) + '」及其关联关系将从 QQ 删除，此操作不可撤销。', async function () {
         await ui.api(itemPath(state.id), { method: 'DELETE' });
         state.list = state.list.filter(function (entry) { return idOf(entry) !== state.id; });
-        reset(); notice('面板已删除'); await loadList(false);
+        reset(); notice('面板已删除'); await loadList(false, true);
       });
     };
     $('panelList').onclick = function (event) {

@@ -444,6 +444,13 @@ async def _admin_join_requests(bot: "QQBotUID", data: Dict[str, Any]) -> Dict[st
     return {"ok": True, "data": await bot.sender.list_join_requests(group_id)}
 
 
+async def _admin_announces(bot: "QQBotUID", data: Dict[str, Any]) -> Dict[str, Any]:
+    group_id = _admin_str(data, "group_openid", "group_id")
+    if not group_id:
+        return {"ok": False, "error": "缺少 group_openid"}
+    return {"ok": True, "data": await bot.sender.get_group_announces(group_id)}
+
+
 async def _admin_approve(bot: "QQBotUID", data: Dict[str, Any]) -> Dict[str, Any]:
     group_id = _admin_str(data, "group_openid", "group_id")
     openid = _admin_str(data, "member_openid", "user_id")
@@ -538,6 +545,7 @@ _ADMIN_ACTIONS = {
     "bot_state": _admin_bot_state,
     "group_list": _admin_group_list,
     "join_requests": _admin_join_requests,
+    "announces": _admin_announces,
     "approve": _admin_approve,
     "decline": _admin_decline,
     "blacklist": _admin_blacklist,
@@ -1291,12 +1299,20 @@ class QQBotUID:
             payload["event_id"] = event_id
         elif msg_id:
             payload["msg_id"] = msg_id
-        reply_id = next((m for m in send.content if m.type == "reply_id" and m.data), None)
-        if reply_id is not None:
-            payload["message_reference"] = {
-                "message_id": str(reply_id.data),
-                "ignore_get_message_error": True,
-            }
+        reply = next((m for m in send.content if m.type == "reply_id" and m.data), None) or next(
+            (m for m in send.content if m.type == "reply" and isinstance(m.data, str) and m.data), None
+        )
+        if reply is not None:
+            reply_value = str(reply.data)
+            reply_event = event_reply_id(reply_value)
+            if reply_event:
+                payload.pop("msg_id", None)
+                payload["event_id"] = reply_event
+            else:
+                payload["message_reference"] = {
+                    "message_id": reply_value,
+                    "ignore_get_message_error": True,
+                }
 
         if card is not None and isinstance(card.data, dict):
             card_type = str(card.data.get("type") or "tuwen").strip().lower()

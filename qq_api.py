@@ -1099,6 +1099,27 @@ class QQSender:
                 break
         return groups
 
+    async def get_group_announces(self, group_id: str) -> List[Dict[str, Any]]:
+        """群公告列表，自动翻页。"""
+        if not group_id:
+            return []
+        announces: List[Dict[str, Any]] = []
+        cursor = None
+        while True:
+            params: Dict[str, Any] = {"limit": 50}
+            if cursor:
+                params["cursor"] = cursor
+            status, data = await self.get_json(f"/v2/groups/{group_id}/announces", params)
+            if not 200 <= status < 300 or not isinstance(data, dict):
+                break
+            items = data.get("announces")
+            if isinstance(items, list):
+                announces.extend(item for item in items if isinstance(item, dict))
+            cursor = str(data.get("next_cursor") or "")
+            if not cursor:
+                break
+        return announces
+
     async def list_join_requests(self, group_id: str) -> List[Dict[str, Any]]:
         """入群申请列表，自动翻页。"""
         if not group_id:
