@@ -653,7 +653,7 @@
     bots: ['Bot 管理', '管理接入早柚核心的 QQ 官方机器人'],
     errors: ['错误统计', '查看 QQ API 请求失败记录与错误类型'],
     panels: ['指令面板', '按机器人和场景配置 QQ 官方指令面板'],
-    decoration: ['消息追加', '配置每条消息自动追加的按钮与底部内容'],
+    decoration: ['消息追加', '配置每条消息自动追加的按钮、底部内容与自动建议'],
   };
   var PAGE_NAV = { bots: 'navBots', errors: 'navErrors', panels: 'navPanels', decoration: 'navDecoration' };
 

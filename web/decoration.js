@@ -16,6 +16,8 @@
       buttons: [],
       footer_enabled: false,
       footer_text: DEFAULT_FOOTER,
+      auto_suggest_enabled: false,
+      suggest_prompts: ['', '', ''],
     };
   }
   function normalize(raw) {
@@ -46,6 +48,11 @@
       buttons: buttons,
       footer_enabled: Boolean(raw.footer_enabled),
       footer_text: typeof raw.footer_text === 'string' ? raw.footer_text : DEFAULT_FOOTER,
+      auto_suggest_enabled: Boolean(raw.auto_suggest_enabled),
+      suggest_prompts: [0, 1, 2].map(function (index) {
+        var value = Array.isArray(raw.suggest_prompts) ? raw.suggest_prompts[index] : '';
+        return value === null || value === undefined ? '' : String(value);
+      }),
     };
   }
   function tone(style) {
@@ -107,10 +114,14 @@
       $('decorButtonsOverride').checked = state.data.auto_buttons_override;
       $('decorFooterEnabled').checked = state.data.footer_enabled;
       $('decorFooterText').value = state.data.footer_text;
+      $('decorSuggestEnabled').checked = state.data.auto_suggest_enabled;
+      [1, 2, 3].forEach(function (index) {
+        $('decorSuggest' + index).value = state.data.suggest_prompts[index - 1] || '';
+      });
     }
     function setBusy(busy) {
       state.busy = busy;
-      ['decorButtonsEnabled', 'decorButtonsOverride', 'decorFooterEnabled', 'decorFooterText', 'decorAddRow', 'decorReset', 'decorSave', 'decorInherit'].forEach(function (id) {
+      ['decorButtonsEnabled', 'decorButtonsOverride', 'decorFooterEnabled', 'decorFooterText', 'decorSuggestEnabled', 'decorSuggest1', 'decorSuggest2', 'decorSuggest3', 'decorAddRow', 'decorReset', 'decorSave', 'decorInherit'].forEach(function (id) {
         $(id).disabled = busy;
       });
       changed();
@@ -316,7 +327,7 @@
     function reset() {
       ui.confirm({
         title: '恢复默认消息追加配置？',
-        text: '按钮会清空，三个开关都会变回关闭，底部内容恢复为默认值。保存后才会生效，QQ 端指令面板不受影响。',
+        text: '按钮会清空，开关都会变回关闭，底部内容和自动建议恢复为默认值。保存后才会生效，QQ 端指令面板不受影响。',
         okText: '恢复默认',
         onOk: function () {
           closeEditor();
@@ -350,6 +361,13 @@
     $('decorButtonsOverride').addEventListener('change', function () { state.data.auto_buttons_override = this.checked; changed(); });
     $('decorFooterEnabled').addEventListener('change', function () { state.data.footer_enabled = this.checked; changed(); });
     $('decorFooterText').addEventListener('input', function () { state.data.footer_text = this.value; changed(); });
+    $('decorSuggestEnabled').addEventListener('change', function () { state.data.auto_suggest_enabled = this.checked; changed(); });
+    [1, 2, 3].forEach(function (index) {
+      $('decorSuggest' + index).addEventListener('input', function () {
+        state.data.suggest_prompts[index - 1] = this.value;
+        changed();
+      });
+    });
     $('decorAddRow').addEventListener('click', addRow);
     $('decorReset').addEventListener('click', reset);
     $('decorSave').addEventListener('click', save);

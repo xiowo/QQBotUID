@@ -132,6 +132,9 @@
 .decor-footer textarea::placeholder { color: var(--qb-muted); opacity: .8; }
 .decor-footer textarea:focus { border-color: var(--qb-primary-2); box-shadow: 0 0 0 3px var(--qb-primary-soft); }
 .decor-footer > small { display: block; margin-top: 2px; line-height: 1.6; }
+.decor-suggest { margin-top: 12px; }
+.decor-suggest-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.decor-suggest > small { display: block; margin-top: 2px; line-height: 1.6; }
 .decor-buttons-head { margin-top: 24px; }
 .decor-rows { display: grid; gap: 12px; }
 .decor-row { padding: 12px; border: 1px solid var(--qb-line); border-radius: 10px; background: var(--qb-panel-soft); }

@@ -19,6 +19,8 @@ DEFAULT_FOOTER_TEXT = (
 MAX_ROWS = 10
 MAX_BUTTONS_PER_ROW = 5
 MAX_FOOTER_CHARS = 4000
+MAX_SUGGEST_PROMPTS = 3
+MAX_SUGGEST_PROMPT_CHARS = 20
 
 BUTTON_KEYS = {
     "text",
@@ -63,6 +65,8 @@ class MessageDecoration:
     buttons: list[list[dict[str, Any]]] = field(default_factory=list)
     footer_enabled: bool = False
     footer_text: str = DEFAULT_FOOTER_TEXT
+    auto_suggest_enabled: bool = False
+    suggest_prompts: list[str] = field(default_factory=list)
 
     def payload(self) -> dict[str, Any]:
         return asdict(self)
@@ -127,6 +131,20 @@ def normalize_payload(raw: Any) -> tuple[MessageDecoration | None, str]:
     if len(footer_text) > MAX_FOOTER_CHARS:
         return None, f"底部内容最多 {MAX_FOOTER_CHARS} 个字符"
 
+    prompts_raw = raw.get("suggest_prompts", [])
+    if prompts_raw is None:
+        prompts_raw = []
+    if isinstance(prompts_raw, str):
+        prompts_raw = [prompts_raw]
+    if not isinstance(prompts_raw, list) or len(prompts_raw) > MAX_SUGGEST_PROMPTS:
+        return None, f"自动建议最多 {MAX_SUGGEST_PROMPTS} 条"
+    suggest_prompts: list[str] = []
+    for index, item in enumerate(prompts_raw, 1):
+        text = str(item or "").strip()
+        if len(text) > MAX_SUGGEST_PROMPT_CHARS:
+            return None, f"第 {index} 条自动建议最多 {MAX_SUGGEST_PROMPT_CHARS} 个字符"
+        suggest_prompts.append(text)
+
     return (
         MessageDecoration(
             auto_buttons_enabled=bool(raw.get("auto_buttons_enabled")),
@@ -134,6 +152,8 @@ def normalize_payload(raw: Any) -> tuple[MessageDecoration | None, str]:
             buttons=buttons,
             footer_enabled=bool(raw.get("footer_enabled")),
             footer_text=footer_text,
+            auto_suggest_enabled=bool(raw.get("auto_suggest_enabled")),
+            suggest_prompts=suggest_prompts,
         ),
         "",
     )

@@ -841,6 +841,35 @@ def event_to_receive(
     )
 
 
+# 单聊自动建议
+SUGGEST_PROMPT_LIMIT = 3
+SUGGEST_PROMPT_MAX_CHARS = 20
+
+
+def normalize_suggest_prompt(value: Any) -> Optional[List[Dict[str, str]]]:
+    """整理成官方 [{"text": ...}]；空项丢弃、超长截断、最多 3 条。"""
+    if not value:
+        return None
+    items = value
+    if isinstance(items, dict):
+        nested = items.get("suggest_prompt") or items.get("prompts")
+        items = nested if nested is not None else [items]
+    if isinstance(items, str):
+        items = [items]
+    if not isinstance(items, (list, tuple)):
+        return None
+    result: List[Dict[str, str]] = []
+    for item in items:
+        text = item.get("text") if isinstance(item, dict) else item
+        text = str(text or "").strip()
+        if not text:
+            continue
+        result.append({"text": text[:SUGGEST_PROMPT_MAX_CHARS]})
+        if len(result) >= SUGGEST_PROMPT_LIMIT:
+            break
+    return result or None
+
+
 AT_EVERYONE_TAG = "<qqbot-at-everyone />"
 
 

@@ -983,6 +983,7 @@ class QQSender:
         event_id: str = "",
         chunk_size: int = 200,
         delay_ms: int = 100,
+        suggest_prompt: Optional[List[Dict[str, str]]] = None,
     ) -> Tuple[bool, str, bool]:
         """C2C 流式消息：按分片下发，返回 (是否成功, 消息 id, 是否被并发保护跳过)。"""
         if not target_id or not content:
@@ -994,7 +995,9 @@ class QQSender:
             return False, "", True
         self._streaming.add(target_id)
         try:
-            return await self._stream_chunks(target_id, content, msg_id, event_id, chunk_size, delay_ms)
+            return await self._stream_chunks(
+                target_id, content, msg_id, event_id, chunk_size, delay_ms, suggest_prompt
+            )
         finally:
             self._streaming.discard(target_id)
 
@@ -1006,6 +1009,7 @@ class QQSender:
         event_id: str,
         chunk_size: int,
         delay_ms: int,
+        suggest_prompt: Optional[List[Dict[str, str]]] = None,
     ) -> Tuple[bool, str, bool]:
         endpoint = f"/v2/users/{target_id}/stream_messages"
         stream_id = ""
@@ -1013,14 +1017,17 @@ class QQSender:
         index = 0
         for start in range(0, len(content), chunk_size):
             done = start + chunk_size >= len(content)
+            state = 20 if done and suggest_prompt else (10 if done else 1)
             body: Dict[str, Any] = {
                 "msg_seq": base_seq + index,
                 "input_mode": "replace",
-                "input_state": 10 if done else 1,
+                "input_state": state,
                 "content_type": "markdown",
                 "content_raw": content[: start + chunk_size],
                 "index": index,
             }
+            if done and suggest_prompt:
+                body["suggest_prompt"] = suggest_prompt
             if event_id:
                 body["event_id"] = event_id
             elif msg_id:

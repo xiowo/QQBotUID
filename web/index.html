@@ -188,8 +188,17 @@
                                 <label class="decor-switch"><span><strong>自动追加按钮</strong><small>默认关闭；开启后按下面配置的按钮行追加</small></span><span class="toggle"><input id="decorButtonsEnabled" type="checkbox" aria-label="自动追加按钮" /><i></i></span></label>
                                 <label class="decor-switch"><span><strong>覆盖原按钮</strong><small>默认关闭；关闭时在原有按钮后面追加</small></span><span class="toggle"><input id="decorButtonsOverride" type="checkbox" aria-label="覆盖原按钮" /><i></i></span></label>
                                 <label class="decor-switch"><span><strong>消息底部追加内容</strong><small>默认关闭；支持文本或 Markdown</small></span><span class="toggle"><input id="decorFooterEnabled" type="checkbox" aria-label="消息底部追加内容" /><i></i></span></label>
+                                <label class="decor-switch"><span><strong>自动追加自动建议</strong><small>默认关闭；仅私聊文本 / Markdown 生效，最多 3 条</small></span><span class="toggle"><input id="decorSuggestEnabled" type="checkbox" aria-label="自动追加自动建议" /><i></i></span></label>
                             </div>
                             <label id="decorFooterField" class="field decor-footer"><span>底部内容</span><textarea id="decorFooterText" rows="3" placeholder="支持 Markdown，例如：> 点击[支持一下](mqqapi://aio/inlinecmd?command=支持沫狐&amp;enter=false&amp;reply=false)"></textarea><small>只在上面开关打开时生效；Markdown 语法仅在 Markdown 消息里渲染。流式回复也会带上这段内容。</small></label>
+                            <div id="decorSuggestField" class="field decor-suggest"><span>自动建议</span>
+                                <div class="decor-suggest-inputs">
+                                    <input id="decorSuggest1" maxlength="20" placeholder="建议 1（最多 20 字）" autocomplete="off" />
+                                    <input id="decorSuggest2" maxlength="20" placeholder="建议 2（最多 20 字）" autocomplete="off" />
+                                    <input id="decorSuggest3" maxlength="20" placeholder="建议 3（最多 20 字）" autocomplete="off" />
+                                </div>
+                                <small>只在上面开关打开时生效；留空的条目不发送。用户点击后直接作为消息发送，流式回复也会带上。</small>
+                            </div>
                             <div class="panel-section-head decor-buttons-head">
                                 <div><h3>按钮配置 <small id="decorButtonCount">0 行 / 0 个按钮</small></h3><p class="hint">点下面的按钮预览即可编辑。改完记得点保存配置。</p></div>
                                 <div class="panel-actions"><button id="decorAddRow" class="btn" type="button">＋ 添加一行</button></div>

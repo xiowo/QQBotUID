@@ -64,6 +64,7 @@ from .convert import (
     is_only_at_other_bot,
     is_reference_message,
     messages_to_plain_text,
+    normalize_suggest_prompt,
 )
 from .webhook import WebhookServer, shared_server
 from .proactive import PassiveWindow, ProactiveDispatcher
@@ -170,7 +171,7 @@ _PLAIN_LABELS = {"record": "[语音]", "video": "[视频]", "file": "[文件]"}
 # 富媒体段 → 上传时的 file_type
 _MEDIA_FILE_TYPES = {"record": FILE_TYPE_AUDIO, "video": FILE_TYPE_VIDEO}
 # 这些走流式
-_STREAMABLE_TYPES = {"text", "markdown", "at"}
+_STREAMABLE_TYPES = {"text", "markdown", "at", "suggest_prompt"}
 
 
 def _merge_button_data(existing: Any, auto_rows: List[List[Dict[str, Any]]]) -> Any:
@@ -185,6 +186,16 @@ def _merge_button_data(existing: Any, auto_rows: List[List[Dict[str, Any]]]) -> 
         return {**existing, "content": content}
     rows = normalize_buttons(existing) or []
     return rows + auto_rows
+
+
+def _suggest_prompt_of(send: MessageSend, decoration: Any, decorate: bool) -> Optional[List[Dict[str, str]]]:
+    """消息自带的 suggest_prompt 段优先，否则用消息追加里的自动建议。"""
+    explicit = next((m for m in send.content or [] if m.type == "suggest_prompt"), None)
+    if explicit is not None:
+        return normalize_suggest_prompt(explicit.data)
+    if decorate and decoration.auto_suggest_enabled:
+        return normalize_suggest_prompt(decoration.suggest_prompts)
+    return None
 
 
 def _append_footer_text(payload: Dict[str, Any], decoration: Any) -> None:
@@ -1066,6 +1077,7 @@ class QQBotUID:
             event_id=event_id,
             chunk_size=chunk_size,
             delay_ms=setting.delay_ms,
+            suggest_prompt=_suggest_prompt_of(send, decoration, True),
         )
         if ok:
             return stream_id or None
@@ -1270,6 +1282,7 @@ class QQBotUID:
             self._attach_buttons(result, buttons, use_buttons)
             if decorate:
                 _append_footer_text(result, decoration)
+            self._attach_suggest_prompt(result, suggest_prompt, send.target_type or "direct")
             return result
 
         if any(item.type == "template_markdown" for item in send.content):
@@ -1278,6 +1291,7 @@ class QQBotUID:
         markdown = next((m for m in send.content if m.type == "markdown"), None)
         image = next((m for m in send.content if m.type == "image" and isinstance(m.data, str)), None)
         buttons = next((m for m in send.content if m.type in {"buttons", "template_buttons"}), None)
+        suggest_prompt = _suggest_prompt_of(send, decoration, decorate)
         auto_rows = decoration.buttons if decorate and decoration.auto_buttons_enabled else []
         if auto_rows:
             original = buttons if use_buttons else None
@@ -1438,6 +1452,17 @@ class QQBotUID:
             return MaterialImage(url=public, size=size)
         raw = await file_bytes(image_data)
         return MaterialImage(url=public, size=image_size(raw) if raw else None)
+
+    @staticmethod
+    def _attach_suggest_prompt(
+        payload: Dict[str, Any], suggest_prompt: Optional[List[Dict[str, str]]], target_type: str
+    ) -> None:
+        """自动建议只支持单聊文本 / Markdown 消息，其它场景忽略。"""
+        if not suggest_prompt:
+            return
+        if target_type != "direct" or payload.get("msg_type") not in (0, 2):
+            return
+        payload["suggest_prompt"] = suggest_prompt
 
     @staticmethod
     def _attach_buttons(payload: Dict[str, Any], buttons: Optional[Message], use_buttons: bool) -> None:
