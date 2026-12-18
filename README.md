@@ -242,6 +242,7 @@ Message("suggest_prompt", ["继续展开讲讲", "换成更短的版本", "这�
 | :--- | :--- | :--- |
 | `QQBotUID_User` | 一个群里的一个 openid | 收到消息 / 入群事件加，退群事件删；内存攒 5 秒批量落库 |
 | `QQBotUID_GroupInfo` | 一个群：群名、成员数、更新时间 | 收到群消息时只读缓存，没命中就丢后台查一次，24 小时内不重复请求 |
+| `QQBotUID_Group_State` | 一个群：机器人群内状态（角色、接收消息设置、主动推送权限、管理员权限等） | 收到 `GROUP_BOT_PROACTIVE_MSG_CHANGE` / `GROUP_BOT_RECV_SCOPE_CHANGE` / `GROUP_MEMBER_ROLE_CHANGE` 事件时更新对应字段；收到 `GROUP_DEL_ROBOT` 时删掉这个群的行 |
 
 `QQBotUID_User` 只有 `bot_id`、`group_openid`、`user_openid` 三列（外加自增 `id`）。私聊的 `group_openid` 是空串，频道存 `channel_id`。
 
@@ -250,10 +251,13 @@ Message("suggest_prompt", ["继续展开讲讲", "换成更短的版本", "这�
 | 用户发消息（群 / 私聊 / 频道） | 加这个人 |
 | `GROUP_MEMBER_ADD` | 加这个人 |
 | `GROUP_MEMBER_REMOVE` | 删这个人 |
+| `GROUP_DEL_ROBOT`（机器人退群 / 群解散） | 删掉整个群的成员记录（同时清掉未落库的增删） |
 
 同一个人重复出现不会产生重复行；同一批里「退了又进」以最后一次为准。
 
-`QQBotUID_GroupInfo` 的列是 `bot_id`、`group_openid`、`group_name`、`member_num`、`updated_at`。群名和成员数来自 `/v2/groups/{group_openid}/info`，拉取失败留空串并按 24 小时冷却，不会冲掉已经拿到的名字。
+`QQBotUID_GroupInfo` 的列是 `bot_id`、`group_openid`、`group_name`、`member_num`、`updated_at`。群名和成员数来自 `/v2/groups/{group_openid}/info`，拉取失败留空串并按 24 小时冷却，不会冲掉已经拿到的名字。收到 `GROUP_DEL_ROBOT`（机器人退群 / 群解散）时删掉该群的行。
+
+`QQBotUID_Group_State` 的列是 `bot_id`、`group_openid`、`joined_at`、`allow_proactive_msg`、`recv_msg_setting`、`member_role`、`admin_permissions`、`updated_at`，对应 `GET /v2/groups/{group_openid}/bot_state` 的返回体（`admin_permissions` 存 JSON 文本）。当前靠事件更新：`GROUP_BOT_PROACTIVE_MSG_CHANGE` → `allow_proactive_msg`，`GROUP_BOT_RECV_SCOPE_CHANGE` → `recv_msg_setting`，`GROUP_MEMBER_ROLE_CHANGE` → `member_role`（带 `admin_permissions` 快照时一起写，取消管理员时清空快照），`GROUP_ADD_ROBOT` → `joined_at`（事件 `timestamp` 转 RFC3339）；收到 `GROUP_DEL_ROBOT` 时删掉该群在状态表、群信息表、成员表的记录。查询用 `get_group_state("qqgroup", group_openid)` 或 `get_proactive_permission("qqgroup", group_openid)`，没记录返回 `None`。
 
 
 ### 调用方式

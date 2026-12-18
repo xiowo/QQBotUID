@@ -49,11 +49,11 @@ from .qq_api import (
 )
 from .ws_api import ACTIVE_TEST, ADMIN_REQUEST, SHARE_LINK_REQUEST
 from .convert import (
+    INTERACTION_EVENT,
     at_tag,
     send_endpoint,
     build_keyboard,
     event_reply_id,
-    INTERACTION_EVENT,
     is_bot_message,
     recall_endpoint,
     event_to_receive,
@@ -70,9 +70,17 @@ from .webhook import WebhookServer, shared_server
 from .proactive import PassiveWindow, ProactiveDispatcher
 from .user_info import UserRecorder, ensure_table as ensure_user_table
 from .group_info import ensure_table as ensure_group_table
+from .state_info import (
+    ensure_table as ensure_state_table,
+    record_bot_joined,
+    record_member_role,
+    record_recv_setting,
+    record_proactive_permission,
+)
 from .union_info import UnionRecorder, ensure_table as ensure_union_table
 from .core_bridge import CoreBridge
 from .error_store import ensure_table as ensure_error_table
+from .group_store import delete_group_records
 from .custom_config import message_decoration
 
 OP_DISPATCH = 0
@@ -612,6 +620,7 @@ class QQBotUID:
         await ensure_group_table()
         await ensure_user_table()
         await ensure_union_table()
+        await ensure_state_table()
         await ensure_error_table()
         self.bridge.add_target(self)
         try:
@@ -747,6 +756,8 @@ class QQBotUID:
     async def group_name(self, payload: Dict[str, Any]) -> str:
         if not group_name_enabled():
             return ""
+        if str(payload.get("t") or "") == "GROUP_DEL_ROBOT":
+            return ""
         raw = payload.get("d")
         d = raw if isinstance(raw, dict) else {}
         group_id = str(d.get("group_openid") or d.get("group_id") or "")
@@ -775,6 +786,7 @@ class QQBotUID:
             logger.success(t("[QQBotUID] QQ官方WS会话已恢复"))
             return
         await self.ack_interaction(payload)
+        await self._record_group_state(event_type, payload.get("d"))
         receive = event_to_receive(
             payload,
             self.config.platform_bot_id,
@@ -828,6 +840,34 @@ class QQBotUID:
         """记 openid ↔ union_openid，事件里没有 union_openid 就直接跳过。"""
         user_openid, union_openid = event_openid_pair(payload)
         self.unions.observe(self.config.platform_bot_id, user_openid, union_openid)
+
+    async def _record_group_state(self, event_type: Any, raw_d: Any) -> None:
+        """群状态相关事件：更新对应字段，退群时清掉该群记录。"""
+        event = str(event_type or "")
+        d = raw_d if isinstance(raw_d, dict) else {}
+        group_openid = str(d.get("group_openid") or "").strip()
+        if not group_openid:
+            return
+        bot_id = self.config.platform_bot_id
+        if event == "GROUP_BOT_PROACTIVE_MSG_CHANGE":
+            allow = d.get("allow_proactive_msg")
+            if isinstance(allow, bool):
+                await record_proactive_permission(bot_id, group_openid, allow)
+        elif event == "GROUP_BOT_RECV_SCOPE_CHANGE":
+            await record_recv_setting(bot_id, group_openid, str(d.get("recv_msg_setting") or ""))
+        elif event == "GROUP_MEMBER_ROLE_CHANGE":
+            await record_member_role(
+                bot_id,
+                group_openid,
+                str(d.get("member_role") or ""),
+                d.get("admin_permissions"),
+            )
+        elif event == "GROUP_ADD_ROBOT":
+            await record_bot_joined(bot_id, group_openid, d.get("timestamp"))
+        elif event == "GROUP_DEL_ROBOT":
+            async with self.users.lock:
+                self.users.forget_group(bot_id, group_openid)
+                await delete_group_records(bot_id, group_openid)
 
     def _skip_filtered(self, payload: Dict[str, Any]) -> bool:
         """入站过滤：别的 bot 发的消息、只艾特别家机器人的消息，不进核心。"""
@@ -937,6 +977,7 @@ class QQBotUID:
                 return web.json_response({"error": "invalid validation"}, status=400)
             return web.json_response(resp)
         await self.ack_interaction(body)
+        await self._record_group_state(body.get("t"), body.get("d"))
         receive = event_to_receive(
             body,
             self.config.platform_bot_id,

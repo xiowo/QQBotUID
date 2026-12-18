@@ -112,6 +112,12 @@ class UserRecorder:
         self.flush_seconds = flush_seconds
         self._pending: Dict[MemberKey, bool] = {}
         self._task: Optional["asyncio.Task[None]"] = None
+        self.lock = asyncio.Lock()
+
+    def forget_group(self, bot_id: str, group_openid: str) -> None:
+        """退群 / 群解散：丢掉这个群还没落库的增删。"""
+        for key in [key for key in self._pending if key[0] == bot_id and key[1] == group_openid]:
+            self._pending.pop(key, None)
 
     def observe(self, receive: MessageReceive) -> None:
         head = receive.content[0].type if receive.content else None
@@ -137,18 +143,19 @@ class UserRecorder:
             await self.flush()
 
     async def flush(self) -> None:
-        batch, self._pending = self._pending, {}
-        if not batch:
-            return
-        adds = {key for key, present in batch.items() if present}
-        removals = {key for key, present in batch.items() if not present}
-        try:
-            if removals:
-                await QQBotUIDUser.remove_many(removals)
-            if adds:
-                await QQBotUIDUser.add_many(adds)
-        except Exception as e:
-            logger.warning(f"[QQBotUID] 群成员落库失败（{len(batch)} 条）: {e}")
+        async with self.lock:
+            batch, self._pending = self._pending, {}
+            if not batch:
+                return
+            adds = {key for key, present in batch.items() if present}
+            removals = {key for key, present in batch.items() if not present}
+            try:
+                if removals:
+                    await QQBotUIDUser.remove_many(removals)
+                if adds:
+                    await QQBotUIDUser.add_many(adds)
+            except Exception as e:
+                logger.warning(f"[QQBotUID] 群成员落库失败（{len(batch)} 条）: {e}")
 
     async def close(self) -> None:
         task, self._task = self._task, None
