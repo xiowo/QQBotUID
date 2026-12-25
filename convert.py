@@ -31,6 +31,7 @@ _SCENE_REF_KEYS = ("ref_msg_idx", "ref_msg_id", "reference_id", "message_referen
 
 _SCENE_OWN_IDX_KEY = "msg_idx"
 REFERENCE_MESSAGE_TYPE = 103
+NUDGE_MESSAGE_TYPE = 104
 
 GROUP_EVENTS = {"GROUP_AT_MESSAGE_CREATE", "GROUP_MESSAGE_CREATE"}
 DIRECT_EVENTS = {"C2C_MESSAGE_CREATE"}
@@ -587,6 +588,40 @@ def _meta_message(
     return Message(type=f"meta-{name}", data=data)
 
 
+def _nudge_poke_message(d: Dict[str, Any], user_id: str, group_id: Optional[str]) -> Message:
+    """message_type=104 戳一戳 → 核心标准 meta-poke 事件。"""
+    raw_nudge = d.get("nudge")
+    nudge = raw_nudge if isinstance(raw_nudge, dict) else {}
+    raw_from = nudge.get("from")
+    nudge_from = raw_from if isinstance(raw_from, dict) else {}
+    raw_to = nudge.get("to")
+    nudge_to = raw_to if isinstance(raw_to, dict) else {}
+    operator_id = str(
+        nudge_from.get("member_openid")
+        or nudge_from.get("user_openid")
+        or nudge_from.get("id")
+        or user_id
+        or ""
+    )
+    target_id = str(
+        nudge_to.get("member_openid") or nudge_to.get("user_openid") or nudge_to.get("id") or ""
+    )
+    data: Dict[str, Any] = {
+        "user_id": user_id or operator_id,
+        "operator_id": operator_id,
+        "target_id": target_id,
+        "action": str(nudge.get("action") or "").strip(),
+    }
+    if "is_you" in nudge_to:
+        data["is_you"] = bool(nudge_to.get("is_you"))
+    content = str(d.get("content") or "").strip()
+    if content:
+        data["content"] = content
+    if group_id:
+        data["group_id"] = group_id
+    return Message(type="meta-poke", data=data)
+
+
 def event_reply_id(msg_id: str) -> str:
     """事件被动回复的 event_id；普通消息返回空串。"""
     key = str(msg_id or "")
@@ -634,9 +669,23 @@ def event_openid_pair(payload: Dict[str, Any]) -> Tuple[str, str]:
     raw_author = d.get("author")
     author = raw_author if isinstance(raw_author, dict) else {}
     union_openid = str(author.get("union_openid") or "").strip()
+    if union_openid:
+        return _event_user_id(d), union_openid
+    raw_nudge = d.get("nudge")
+    nudge = raw_nudge if isinstance(raw_nudge, dict) else {}
+    raw_from = nudge.get("from")
+    nudge_from = raw_from if isinstance(raw_from, dict) else {}
+    union_openid = str(nudge_from.get("union_openid") or "").strip()
     if not union_openid:
         return "", ""
-    return _event_user_id(d), union_openid
+    user_id = str(
+        nudge_from.get("member_openid")
+        or nudge_from.get("user_openid")
+        or nudge_from.get("id")
+        or _event_user_id(d)
+        or ""
+    )
+    return user_id, union_openid
 
 
 def _interaction_to_receive(
@@ -748,6 +797,19 @@ def event_to_receive(
 
     content: List[Message] = []
     seen_images: set[str] = set()
+
+    if str(d.get("message_type") or "") == str(NUDGE_MESSAGE_TYPE):
+        return MessageReceive(
+            bot_id=bot_id,
+            bot_self_id=bot_self_id,
+            msg_id=str(d.get("id") or payload.get("id") or ""),
+            user_type=user_type,  # type: ignore[arg-type]
+            group_id=target_id,
+            user_id=user_id,
+            user_pm=_event_user_pm(d, user_type),
+            sender=_sender(d, user_id, target_id, appid, group_name, nickname),
+            content=[_nudge_poke_message(d, user_id, target_id)],
+        )
 
     meta = _meta_message(event_type, d, user_id, target_id)
     if meta:

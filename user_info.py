@@ -14,6 +14,7 @@ from gsuid_core.utils.database.base_models import BaseBotIDModel, with_session, 
 FLUSH_SECONDS = 5.0
 EXIT_META = "meta-user_exit_group"
 JOIN_META = "meta-user_join_group"
+NUDGE_META = "meta-poke"
 
 MemberKey = Tuple[str, str, str]
 
@@ -121,7 +122,7 @@ class UserRecorder:
 
     def observe(self, receive: MessageReceive) -> None:
         head = receive.content[0].type if receive.content else None
-        if head == JOIN_META:
+        if head == JOIN_META or head == NUDGE_META:
             present = True
         elif head == EXIT_META:
             present = False

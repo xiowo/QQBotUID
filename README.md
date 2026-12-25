@@ -21,7 +21,7 @@
 - **🛡️ 禁言 / 解禁**: 支持核心下发的 `excute_ban_user`，秒数为 0 即解禁。
 - **👮 群管与菜单**: 踢人、禁言状态、机器人身份、群列表、群公告、入群申请审批、群黑名单、自定义菜单、指令面板都封装好了，通过控制帧 `gscore_qqbot_admin_request` 按 `action` 调用（见下文）。
 - **🔗 分享链接**: 通过控制帧 `gscore_qqbot_share_link_request` 生成「加机器人好友」的链接，`callback_data` 会随好友添加事件回传，用来区分渠道 / 邀请码（仅 Webhook 模式能收到回调）。
-- **📡 元事件上报**: 进群、退群、机器人被拉进群 / 被踢出群、入群申请、好友增删（带来源场景与 `callback_data`）、群消息开关、频道与论坛事件都转成核心的 meta 事件。
+- **📡 元事件上报**: 进群、退群、戳一戳、机器人被拉进群 / 被踢出群、入群申请、好友增删（带来源场景与 `callback_data`）、群消息开关、频道与论坛事件都转成核心的 meta 事件。
 - **🏛️ 频道**: 频道消息走 `/channels`，支持收发消息与频道事件；**频道私信（`/dms`）不支持**。
 - **🔄 断线重连**: 间隔可配（毫秒），0 表示断开立刻重连；连续快速失败会退避到 1 秒，连上并稳定 5 秒才清零失败计数。
 - **📮 主动消息队列**: 被动回复窗口（60 分钟，群聊私聊均适用）内按会话缓存入站消息 ID，每条 ID 有 5 次额度；某条用完后自动换用同会话最近仍可用的 ID，同会话全用完或过期才转主动。群聊和私聊各走一条独立车道，按可配置间隔放行限速（间隔填 `0` 则不限速，立刻放行）；订阅推送和其他主动推送共用同一条队列，先到先发。
@@ -249,6 +249,7 @@ Message("suggest_prompt", ["继续展开讲讲", "换成更短的版本", "这�
 | 事件 | 动作 |
 | :--- | :--- |
 | 用户发消息（群 / 私聊 / 频道） | 加这个人 |
+| 戳一戳（`message_type=104`） | 加这个人 |
 | `GROUP_MEMBER_ADD` | 加这个人 |
 | `GROUP_MEMBER_REMOVE` | 删这个人 |
 | `GROUP_DEL_ROBOT`（机器人退群 / 群解散） | 删掉整个群的成员记录（同时清掉未落库的增删） |
@@ -356,6 +357,33 @@ pip install pilk
 
 **探测结果在进程内缓存**，装好 ffmpeg 后要重启核心（独立进程模式下等 daemon 自己重载）才会重新识别。
 
+## 👉 戳一戳事件
+
+单聊 / 群聊 / 群全量消息里的戳一戳（`message_type=104`）统一转成核心标准 meta 事件 `meta-poke`，不会把戳一戳文案当成普通文本送进命令 / AI 管道。插件里用 `on_meta("poke")` 订阅：
+
+```python
+from gsuid_core.sv import sv
+
+
+@sv.on_meta("poke")
+async def on_poke(bot, ev):
+    await bot.send("戳回去")
+```
+
+`meta_event_data` 字段：
+
+| 字段 | 说明 |
+| :--- | :--- |
+| `user_id` | 戳一戳发起者的 openid |
+| `operator_id` | 发起者 openid（取自 `nudge.from`，一般同 `user_id`） |
+| `target_id` | 被戳对象（机器人）的 openid |
+| `action` | 动作文案，当前默认「戳一戳」 |
+| `is_you` | 被戳的是否本机（官方 `nudge.to.is_you`，字段缺失时不带；私聊恒为戳本机） |
+| `content` | 平台下发的戳一戳文案，如「小华戳了戳你」 |
+| `group_id` | 群聊时的群 openid，私聊不带 |
+
+事件自身的 `msg_id` 会保留，插件回复时按被动消息走；戳一戳发起者同样会记进群成员表，`union_openid` 也会写入 `QQBotUID_Union_OpenID`。维护期间和普通 meta 事件一样静默丢弃。群里戳的不是本机时同样会上报，下游按 `is_you` / `target_id` 自行判断。
+
 ## 🆔 openid 与 union_openid 映射
 
 插件把「入站事件里同时出现的 openid + union_openid」记到 `QQBotUID_Union_OpenID`，用来把同一主体下机器人下的 id 串起来。
@@ -369,6 +397,7 @@ pip install pilk
 | 事件 | 有没有 union_openid | 结果 |
 | :--- | :--- | :--- |
 | 群消息 `GROUP_AT_MESSAGE_CREATE` / `GROUP_MESSAGE_CREATE` | 有 | 记 `member_openid` |
+| 戳一戳（`message_type=104`） | 有 | 记 `member_openid` / `user_openid` |
 | 私聊 `C2C_MESSAGE_CREATE` | 有 | 记 `user_openid` |
 | 频道消息、`FRIEND_ADD`、按钮回调 `INTERACTION_CREATE` | 没有 | 跳过，不入库 |
 
