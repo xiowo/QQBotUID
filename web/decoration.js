@@ -2,6 +2,8 @@
   'use strict';
 
   var DEFAULT_FOOTER = '> 点击[支持一下](mqqapi://aio/inlinecmd?command=支持沫狐&enter=false&reply=false)';
+  var MAX_ROWS = 5;
+  var MAX_BUTTONS_PER_ROW = 5;
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (value) {
     return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) {
@@ -96,6 +98,9 @@
       var count = state.data.buttons.reduce(function (sum, row) { return sum + row.length; }, 0);
       $('decorButtonCount').textContent = state.data.buttons.length + ' 行 / ' + count + ' 个按钮';
       $('decorSave').disabled = state.busy || !dirty;
+      var rowFull = state.data.buttons.length >= MAX_ROWS;
+      $('decorAddRow').disabled = state.busy || rowFull;
+      $('decorAddRow').title = rowFull ? '按钮最多 ' + MAX_ROWS + ' 行' : '';
       $('decorScopeTag').hidden = !state.appid || !state.hasOwn;
       $('decorInherit').hidden = !state.appid || !state.hasOwn || state.busy;
       var name = state.appid ? botName(state.appid) : '全局默认';
@@ -134,7 +139,8 @@
         return '<button type="button" class="seg-btn ' + tone(button.style) + (active ? ' seg-btn--active' : '') + '" data-btn="' + btnIndex + '" title="点击编辑">'
           + link + '<span>' + esc(label(button)) + '</span></button>';
       }).join('');
-      html += '<button type="button" class="btn seg-btn-add" data-add-btn="1" title="给这一行添加按钮">＋</button>';
+      var addDisabled = row.length >= MAX_BUTTONS_PER_ROW;
+      html += '<button type="button" class="btn seg-btn-add" data-add-btn="1"' + (addDisabled ? ' disabled title="每行最多 ' + MAX_BUTTONS_PER_ROW + ' 个按钮"' : ' title="给这一行添加按钮"') + '>＋</button>';
       rowEl.querySelector('.seg-btn-row').innerHTML = html;
     }
     function renderEditor(host, rowIndex, btnIndex) {
@@ -227,14 +233,14 @@
       changed();
     }
     function addRow() {
-      if (state.busy || state.data.buttons.length >= 10) return;
+      if (state.busy || state.data.buttons.length >= MAX_ROWS) return;
       closeEditor();
       state.data.buttons.push([newButton()]);
       renderAll();
     }
     function addButton(rowIndex) {
       var row = state.data.buttons[rowIndex];
-      if (!row || row.length >= 5) return;
+      if (!row || row.length >= MAX_BUTTONS_PER_ROW) return;
       closeEditor();
       row.push(newButton());
       renderAll();

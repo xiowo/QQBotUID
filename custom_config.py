@@ -16,7 +16,7 @@ DEFAULT_FOOTER_TEXT = (
     "> 点击[支持一下](mqqapi://aio/inlinecmd?command=支持沫狐&enter=false&reply=false)"
 )
 
-MAX_ROWS = 10
+MAX_ROWS = 5
 MAX_BUTTONS_PER_ROW = 5
 MAX_FOOTER_CHARS = 4000
 MAX_SUGGEST_PROMPTS = 3
