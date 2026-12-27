@@ -3,7 +3,7 @@
 
   var DEFAULT_FOOTER = '> 点击[支持一下](mqqapi://aio/inlinecmd?command=支持沫狐&enter=false&reply=false)';
   var MAX_ROWS = 5;
-  var MAX_BUTTONS_PER_ROW = 5;
+  var MAX_BUTTONS_PER_ROW = 10;
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (value) {
     return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) {
