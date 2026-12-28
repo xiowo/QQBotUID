@@ -87,10 +87,6 @@
 }
 @media (max-width: 900px) {
     .panel-save-dock { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
-    .sidebar { display: block; border-right: 0; border-bottom: 1px solid var(--qb-line); }
-    .sidebar .brand, .sidebar .sidebar-footer { display: none; }
-    .sidebar .nav { display: flex; gap: 8px; padding: 10px 16px; }
-    .sidebar .nav-item { width: auto; flex: 1; justify-content: center; }
 }
 @media (max-width: 600px) {
     .menu-row { grid-template-columns: minmax(0, 1fr); }
@@ -102,6 +98,15 @@
     .panel-item-head { gap: 8px; }
     .panel-item-head .panel-actions { gap: 6px; }
     .inner.panel-wide .hint { line-height: 1.7; }
+    /* 移动端表单控件统一 16px，避免 iOS 聚焦时放大页面 */
+    .panel-controls textarea,
+    .decor-footer textarea,
+    .decor-grid .field input,
+    .decor-grid .field .select-btn { font-size: 16px; }
+    .decor-grid .field input,
+    .decor-grid .field .select-btn { height: 40px; }
+    .menu-row textarea { height: auto; min-height: 40px; padding-block: 9px; }
+    .cp-select .select-menu button { padding: 11px 12px; font-size: 15px; }
 }
 
 /* 消息追加配置：复刻 gsuid_hub 会话管理的按钮渲染风格 */
@@ -113,7 +118,7 @@
 .decor-scope > .btn { margin-bottom: 0; }
 .decor-scope-hint { margin: 10px 0 18px; }
 .decor-footnote { margin: 16px 0 0; }
-.decor-switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.decor-switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px; }
 .decor-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--qb-line); border-radius: 10px; background: var(--qb-surface-soft); cursor: pointer; }
 .decor-switch > span:first-child { display: grid; gap: 4px; min-width: 0; }
 .decor-switch strong { font-size: 13px; }
@@ -133,7 +138,7 @@
 .decor-footer textarea:focus { border-color: var(--qb-primary-2); box-shadow: 0 0 0 3px var(--qb-primary-soft); }
 .decor-footer > small { display: block; margin-top: 2px; line-height: 1.6; }
 .decor-suggest { margin-top: 12px; }
-.decor-suggest-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.decor-suggest-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 8px; }
 .decor-suggest > small { display: block; margin-top: 2px; line-height: 1.6; }
 .decor-buttons-head { margin-top: 24px; }
 .decor-rows { display: grid; gap: 12px; }
@@ -172,7 +177,7 @@
 .seg-btn-add { flex: 0 0 auto; min-width: 46px; }
 
 .decor-btn-editor { margin-top: 12px; padding: 14px; border: 1px solid var(--qb-line); border-radius: 8px; background: var(--qb-surface); }
-.decor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.decor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
 .decor-grid .field > span { display: flex; justify-content: space-between; gap: 8px; }
 .decor-grid .field input {
   width: 100%; height: 36px; min-width: 0; padding: 0 10px;
@@ -209,6 +214,7 @@
 .decor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .decor-empty { color: var(--qb-muted); font-size: 12px; }
 @media (max-width: 767px) {
-  .seg-btn-row { gap: 6px; }
-  .seg-btn { padding: 7px 10px; border-radius: 8px; font-size: .9em; }
+  .seg-btn-row { flex-wrap: wrap; gap: 6px; }
+  .seg-btn { flex: 1 1 72px; padding: 8px 10px; border-radius: 8px; font-size: .9em; }
+  .seg-btn-add { flex: 0 0 46px; }
 }

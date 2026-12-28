@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>QQBotUID</title>
     <script src="/plugin-pages/_sdk/gshub-plugin.js"></script>
     <script>
@@ -15,201 +15,202 @@
 
 <body>
     <div class="layout">
-        <aside class="sidebar">
-            <div class="brand"><span class="brand-icon">🦊</span><span>QQBotUID</span></div>
-            <nav class="nav" aria-label="页面导航">
-                <button id="navBots" class="nav-item active" type="button" aria-current="page">
-                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="4" y="7" width="16" height="12" rx="4" />
-                        <path d="M9 7V4" />
-                        <path d="M15 7V4" />
-                        <path d="M9 13h.01" />
-                        <path d="M15 13h.01" />
-                    </svg>
-                    <span>Bot 管理</span>
-                </button>
-                <button id="navErrors" class="nav-item" type="button">
-                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-7" />
-                    </svg>
-                    <span>错误统计</span>
-                </button>
-                <button id="navPanels" class="nav-item" type="button">
-                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="3" y="3" width="7" height="7" rx="2" />
-                        <rect x="14" y="3" width="7" height="7" rx="2" />
-                        <rect x="3" y="14" width="7" height="7" rx="2" />
-                        <rect x="14" y="14" width="7" height="7" rx="2" />
-                    </svg>
-                    <span>指令面板</span>
-                </button>
-                <button id="navDecoration" class="nav-item" type="button">
-                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="m12 3 1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Z" />
-                        <path d="m18 15 .8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15Z" />
-                    </svg>
-                    <span>消息追加</span>
-                </button>
-            </nav>
-            <div class="sidebar-footer">
-                <div class="status-pill"><span class="status-dot"></span><span id="footerStatus">正在读取</span></div>
+        <div class="brand"><span class="brand-icon">🦊</span><span class="brand-name">QQBotUID</span></div>
+        <nav class="nav" aria-label="页面导航">
+            <button id="navBots" class="nav-item active" type="button" aria-current="page">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="4" y="7" width="16" height="12" rx="4" />
+                    <path d="M9 7V4" />
+                    <path d="M15 7V4" />
+                    <path d="M9 13h.01" />
+                    <path d="M15 13h.01" />
+                </svg>
+                <span>Bot 管理</span>
+            </button>
+            <button id="navErrors" class="nav-item" type="button">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-7" />
+                </svg>
+                <span>错误统计</span>
+            </button>
+            <button id="navPanels" class="nav-item" type="button">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="2" />
+                    <rect x="14" y="3" width="7" height="7" rx="2" />
+                    <rect x="3" y="14" width="7" height="7" rx="2" />
+                    <rect x="14" y="14" width="7" height="7" rx="2" />
+                </svg>
+                <span>指令面板</span>
+            </button>
+            <button id="navDecoration" class="nav-item" type="button">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m12 3 1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Z" />
+                    <path d="m18 15 .8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15Z" />
+                </svg>
+                <span>消息追加</span>
+            </button>
+        </nav>
+        <div class="top-head">
+            <div class="page-title">
+                <h1 id="pageTitle">Bot 管理</h1>
+                <p id="pageSubtitle">管理接入早柚核心的 QQ 官方机器人</p>
             </div>
-        </aside>
+            <div id="botActions" class="bot-head-actions">
+                <span id="botCount" class="count">0 个已启用</span>
+                <button id="openManualBtn" class="btn" type="button">手动添加</button>
+                <button id="openBindBtn" class="btn primary" type="button">扫码添加</button>
+                <button id="refreshBtn" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
+            </div>
+            <div class="top-actions">
+                <div id="themeSelect" class="theme-select"></div>
+            </div>
+        </div>
+        <div class="sidebar-footer">
+            <div class="status-pill"><span class="status-dot"></span><span id="footerStatus">正在读取</span></div>
+        </div>
 
         <main class="main">
-            <header class="topbar">
-                <div>
-                    <h1 id="pageTitle">Bot 管理</h1>
-                    <p id="pageSubtitle">管理接入早柚核心的 QQ 官方机器人</p>
-                </div>
-                <div class="top-actions">
-                    <button id="openManualBtn" class="btn" type="button">手动添加</button>
-                    <button id="openBindBtn" class="btn primary" type="button">扫码添加</button>
-                    <button id="refreshBtn" class="icon-btn" type="button" title="刷新" aria-label="刷新">↻</button>
-                    <div id="themeSelect" class="theme-select"></div>
-                </div>
-            </header>
-
-            <section class="content">
+            <div class="container">
                 <div class="inner">
-                    <section id="page-bots" class="page active">
-                        <div class="section-head">
-                            <div>
-                                <h2>Bot 列表</h2>
-                                <p>一条记录对应一个 QQ 官方机器人，点卡片查看详情；所有机器人共用核心连接 QQBotUID，单独控制启用与运行模式。</p>
-                            </div>
-                            <span id="botCount" class="count">0 个已启用</span>
-                        </div>
-                        <div id="botList" class="bot-list">
-                            <div class="empty">正在读取 Bot…</div>
-                        </div>
-                    </section>
-                    <section id="page-errors" class="page" aria-label="错误统计">
-                        <form id="errorFilters" class="error-filters">
-                            <div id="errorDays" class="error-segments" role="group" aria-label="时间范围">
-                                <button class="btn active" type="button" data-days="1" aria-pressed="true">今日</button>
-                                <button class="btn" type="button" data-days="7" aria-pressed="false">7 天</button>
-                                <button class="btn" type="button" data-days="30" aria-pressed="false">30 天</button>
-                            </div>
-                            <div class="field error-bot-filter"><span>机器人</span><div id="errorBot"></div></div>
-                            <button id="errorQuery" class="btn" type="submit">查询</button>
-                        </form>
-                        <div class="error-box">
-                            <div id="errorViews" class="error-segments" role="group" aria-label="统计视图">
-                                <button class="btn active" type="button" data-view="recent" aria-pressed="true">最近报错</button>
-                                <button class="btn" type="button" data-view="types" aria-pressed="false">报错类型统计</button>
-                            </div>
-                            <p id="errorSummary" class="error-summary" role="status">尚未查询</p>
-                            <div id="errorResults" aria-busy="false"></div>
-                            <div class="error-pager">
-                                <span id="errorPageInfo"></span>
-                                <button id="errorPrev" class="btn" type="button" disabled>上一页</button>
-                                <button id="errorNext" class="btn" type="button" disabled>下一页</button>
-                            </div>
-                        </div>
-                    </section>
-                    <section id="page-panels" class="page" aria-label="指令面板配置">
-                        <p id="panelLimits" class="hint">配置保存在 QQ 端。每个机器人最多 20 个面板，每个面板最多 20 个元素；创建和修改限 10 次／分钟。</p>
-                        <fieldset id="panelControls" class="panel-controls">
-                            <div class="panel-toolbar">
-                                <div class="field panel-bot-field"><span id="panelBotLabel">机器人</span><div id="panelBotSelect"></div></div>
-                                <button id="panelRefresh" class="btn" type="button">刷新列表</button>
-                            </div>
-                            <div id="panelScopes" class="panel-scopes" role="group" aria-label="生效场景">
-                                <button type="button" class="btn active" data-scope="c2c" aria-pressed="true">单聊</button>
-                                <button type="button" class="btn" data-scope="group" aria-pressed="false">群聊</button>
-                                <button type="button" class="btn" data-scope="channel" aria-pressed="false">文字子频道</button>
-                                <button type="button" class="btn" data-scope="dm" aria-pressed="false">频道私信</button>
-                                <button type="button" class="btn" data-scope="menu" aria-pressed="false">全局自定义菜单</button>
-                            </div>
-                            <div id="panelWorkspace" class="panel-workspace">
-                                <aside class="panel-box panel-browser">
-                                    <div class="panel-section-head"><h2>远端面板</h2><button id="panelNew" class="btn" type="button">＋ 新建</button></div>
-                                    <div id="panelList"><div class="empty">请先选择机器人</div></div>
-                                    <button id="panelMore" class="btn panel-more" type="button" hidden>加载更多</button>
-                                </aside>
-                                <div id="panelEditor" class="panel-box">
-                                    <div class="panel-section-head"><div><h2 id="panelEditorTitle">新建面板</h2><p id="panelIdentity" class="hint"></p></div><span id="panelDirty" class="tag" hidden>未保存</span></div>
-                                    <div class="panel-form-grid">
-                                        <label class="field"><span>备注 <small id="panelRemarkCount">0 / 255</small></span><input id="panelRemark" placeholder="用于区分面板，不展示给聊天用户" autocomplete="off" /></label>
-                                        <div class="field"><span id="panelTargetLabel">作用范围</span><div id="panelTargetSelect"></div></div>
-                                    </div>
-                                    <label id="panelCreateTargets" class="field panel-target-field" hidden><span id="panelCreateTargetsLabel">用户 OpenID</span><textarea id="panelTargetIds" rows="3" placeholder="每行一个，或用逗号分隔，最多 20 个"></textarea><small>填写 OpenID，不是 QQ 号或群号。已有面板的场景和作用范围不能修改。</small></label>
-                                    <div class="panel-section-head panel-items-head"><h3>面板元素 <small id="panelItemCount">0 / 20</small></h3><div class="panel-actions"><button id="panelCopyToggle" class="btn" type="button" aria-expanded="false">从其他面板复制</button><button id="panelAddItem" class="btn" type="button">＋ 添加元素</button></div></div>
-                                    <div id="panelCopyBox" class="panel-copy" hidden>
-                                        <div class="panel-form-grid"><div class="field"><span id="panelCopyScopeLabel">来源场景</span><div id="panelCopyScopeSelect"></div></div><button id="panelCopyLoad" class="btn" type="button">查询来源面板</button></div>
-                                        <div id="panelCopyList" class="panel-copy-list"></div>
-                                        <p class="hint">只替换当前元素，不改变备注、作用范围和关联对象；保存后才提交到 QQ。</p>
-                                    </div>
-                                    <p class="hint">名称最多 15 字符，描述最多 30 字符，非 ASCII 字符计 2 个。拖动手柄或用上下按钮排序。</p>
-                                    <div id="panelItems" class="panel-items"></div>
-                                    <div class="panel-save-row"><button id="panelDelete" class="btn danger" type="button" hidden>删除面板</button></div>
-                                    <div id="panelSaveDock" class="save-dock panel-save-dock" hidden><span>面板有未保存的修改</span><button id="panelSave" class="btn primary" type="button">保存到 QQ</button></div>
-                                    <section id="panelTargetsManager" class="panel-target-manager" hidden>
-                                        <h3>关联对象</h3><p class="hint">这里单独提交，不会保存上面的元素修改。</p>
-                                        <p class="field">QQ 接口返回的关联对象</p><pre id="panelCurrentTargets" class="panel-current-targets"></pre>
-                                        <label class="field"><span id="panelManageTargetsLabel">本次操作的用户 OpenID</span><textarea id="panelManageIds" rows="3" placeholder="每行一个，或用逗号分隔，最多 20 个"></textarea></label>
-                                        <div class="panel-actions"><button id="panelTargetAdd" class="btn" type="button">添加关联</button><button id="panelTargetRemove" class="btn danger" type="button">移除关联</button></div>
-                                    </section>
+                    <div class="content">
+                        <section id="page-bots" class="page active">
+                            <div class="section-head">
+                                <div>
+                                    <h2>Bot 列表</h2>
+                                    <p>一条记录对应一个 QQ 官方机器人，点卡片查看详情；所有机器人共用核心连接 QQBotUID，单独控制启用与运行模式。</p>
                                 </div>
                             </div>
-                            <section id="globalMenuEditor" class="panel-box menu-editor" hidden>
-                                <div class="panel-section-head">
-                                    <div><h2>全局自定义菜单</h2><p class="hint">每个机器人一份菜单，不区分上面的聊天场景。保存会替换 QQ 端整份菜单。</p></div>
-                                    <span id="menuDirty" class="tag" hidden>未保存</span>
-                                </div>
-                                <p class="hint">最多 10 个一级菜单，每个折叠菜单最多 5 个子项。一级名称最多 10 字符，子项名称最多 14 字符；这里汉字计 1 个字符。</p>
-                                <fieldset id="menuFields" class="panel-controls" disabled>
-                                    <div class="panel-section-head">
-                                        <h3>菜单项 <small id="menuCount">0 / 10</small></h3>
-                                        <div class="panel-actions"><button id="menuClear" class="btn danger" type="button">清空编辑器</button><button id="menuAdd" class="btn" type="button">＋ 添加菜单项</button></div>
-                                    </div>
-                                    <p id="menuEmpty" class="empty">请先读取 QQ 端菜单。</p>
-                                    <div id="menuItems" class="menu-list"></div>
-                                    <p class="hint menu-sort-hint">拖动手柄或用上下按钮调整同级顺序。清空编辑器不会立即删除菜单，保存空菜单并确认后才会从 QQ 移除。</p>
-                                    <div id="menuSaveDock" class="save-dock panel-save-dock" hidden><span>菜单有未保存的修改</span><button id="menuSave" class="btn primary" type="button">保存菜单到 QQ</button></div>
-                                </fieldset>
-                            </section>
-                        </fieldset>
-                    </section>
-                    <section id="page-decoration" class="page" aria-label="消息追加配置">
-                        <section id="messageDecor" class="panel-box message-decor" aria-label="消息追加配置">
-                            <div class="panel-section-head">
-                                <div><h2>消息追加配置</h2><p class="hint">保存后立即生效。仅作用于纯文本和 Markdown 消息。</p></div>
-                                <span id="decorDirty" class="tag" hidden>未保存</span>
+                            <div id="botList" class="bot-list">
+                                <div class="empty">正在读取 Bot…</div>
                             </div>
-                            <div class="decor-scope">
-                                <label class="field decor-bot-field"><span>配置对象</span><div id="decorBotSelect"></div></label>
-                                <span id="decorScopeTag" class="tag" hidden>单独配置</span>
-                                <button id="decorInherit" class="btn" type="button" hidden>恢复继承全局默认</button>
-                            </div>
-                            <p id="decorScopeHint" class="hint decor-scope-hint"></p>
-                            <div class="decor-switches">
-                                <label class="decor-switch"><span><strong>自动追加按钮</strong><small>默认关闭；开启后按下面配置的按钮行追加</small></span><span class="toggle"><input id="decorButtonsEnabled" type="checkbox" aria-label="自动追加按钮" /><i></i></span></label>
-                                <label class="decor-switch"><span><strong>覆盖原按钮</strong><small>默认关闭；关闭时在原有按钮后面追加</small></span><span class="toggle"><input id="decorButtonsOverride" type="checkbox" aria-label="覆盖原按钮" /><i></i></span></label>
-                                <label class="decor-switch"><span><strong>消息底部追加内容</strong><small>默认关闭；支持文本或 Markdown</small></span><span class="toggle"><input id="decorFooterEnabled" type="checkbox" aria-label="消息底部追加内容" /><i></i></span></label>
-                                <label class="decor-switch"><span><strong>自动追加自动建议</strong><small>默认关闭；仅私聊文本 / Markdown 生效，最多 3 条</small></span><span class="toggle"><input id="decorSuggestEnabled" type="checkbox" aria-label="自动追加自动建议" /><i></i></span></label>
-                            </div>
-                            <label id="decorFooterField" class="field decor-footer"><span>底部内容</span><textarea id="decorFooterText" rows="3" placeholder="支持 Markdown，例如：> 点击[支持一下](mqqapi://aio/inlinecmd?command=支持沫狐&amp;enter=false&amp;reply=false)"></textarea><small>只在上面开关打开时生效；Markdown 语法仅在 Markdown 消息里渲染。流式回复也会带上这段内容。</small></label>
-                            <div id="decorSuggestField" class="field decor-suggest"><span>自动建议</span>
-                                <div class="decor-suggest-inputs">
-                                    <input id="decorSuggest1" maxlength="20" placeholder="建议 1（最多 20 字）" autocomplete="off" />
-                                    <input id="decorSuggest2" maxlength="20" placeholder="建议 2（最多 20 字）" autocomplete="off" />
-                                    <input id="decorSuggest3" maxlength="20" placeholder="建议 3（最多 20 字）" autocomplete="off" />
-                                </div>
-                                <small>只在上面开关打开时生效；留空的条目不发送。用户点击后直接作为消息发送，流式回复也会带上。</small>
-                            </div>
-                            <div class="panel-section-head decor-buttons-head">
-                                <div><h3>按钮配置 <small id="decorButtonCount">0 行 / 0 个按钮</small></h3><p class="hint">点下面的按钮预览即可编辑。改完记得点保存配置。</p></div>
-                                <div class="panel-actions"><button id="decorAddRow" class="btn" type="button">＋ 添加一行</button></div>
-                            </div>
-                            <div id="decorRows" class="decor-rows"></div>
-                            <div class="panel-save-row"><button id="decorReset" class="btn danger" type="button">恢复默认</button><button id="decorSave" class="btn primary" type="button">保存配置</button></div>
-                            <p class="hint decor-footnote">「全局默认」作用于所有没单独配置的机器人；给某个机器人保存一次配置后，就只影响它自己。</p>
                         </section>
-                    </section>
+                        <section id="page-errors" class="page" aria-label="错误统计">
+                            <form id="errorFilters" class="error-filters">
+                                <div id="errorDays" class="error-segments" role="group" aria-label="时间范围">
+                                    <button class="btn active" type="button" data-days="1" aria-pressed="true">今日</button>
+                                    <button class="btn" type="button" data-days="7" aria-pressed="false">7 天</button>
+                                    <button class="btn" type="button" data-days="30" aria-pressed="false">30 天</button>
+                                </div>
+                                <div class="field error-bot-filter"><span>机器人</span><div id="errorBot"></div></div>
+                                <button id="errorQuery" class="btn" type="submit">查询</button>
+                            </form>
+                            <div class="error-box">
+                                <div id="errorViews" class="error-segments" role="group" aria-label="统计视图">
+                                    <button class="btn active" type="button" data-view="recent" aria-pressed="true">最近报错</button>
+                                    <button class="btn" type="button" data-view="types" aria-pressed="false">报错类型统计</button>
+                                </div>
+                                <p id="errorSummary" class="error-summary" role="status">尚未查询</p>
+                                <div id="errorResults" aria-busy="false"></div>
+                                <div class="error-pager">
+                                    <span id="errorPageInfo"></span>
+                                    <button id="errorPrev" class="btn" type="button" disabled>上一页</button>
+                                    <button id="errorNext" class="btn" type="button" disabled>下一页</button>
+                                </div>
+                            </div>
+                        </section>
+                        <section id="page-panels" class="page" aria-label="指令面板配置">
+                            <p id="panelLimits" class="hint">配置保存在 QQ 端。每个机器人最多 20 个面板，每个面板最多 20 个元素；创建和修改限 10 次／分钟。</p>
+                            <fieldset id="panelControls" class="panel-controls">
+                                <div class="panel-toolbar">
+                                    <div class="field panel-bot-field"><span id="panelBotLabel">机器人</span><div id="panelBotSelect"></div></div>
+                                    <button id="panelRefresh" class="btn" type="button">刷新列表</button>
+                                </div>
+                                <div id="panelScopes" class="panel-scopes" role="group" aria-label="生效场景">
+                                    <button type="button" class="btn active" data-scope="c2c" aria-pressed="true">单聊</button>
+                                    <button type="button" class="btn" data-scope="group" aria-pressed="false">群聊</button>
+                                    <button type="button" class="btn" data-scope="channel" aria-pressed="false">文字子频道</button>
+                                    <button type="button" class="btn" data-scope="dm" aria-pressed="false">频道私信</button>
+                                    <button type="button" class="btn" data-scope="menu" aria-pressed="false">全局自定义菜单</button>
+                                </div>
+                                <div id="panelWorkspace" class="panel-workspace">
+                                    <aside class="panel-box panel-browser">
+                                        <div class="panel-section-head"><h2>远端面板</h2><button id="panelNew" class="btn" type="button">＋ 新建</button></div>
+                                        <div id="panelList"><div class="empty">请先选择机器人</div></div>
+                                        <button id="panelMore" class="btn panel-more" type="button" hidden>加载更多</button>
+                                    </aside>
+                                    <div id="panelEditor" class="panel-box">
+                                        <div class="panel-section-head"><div><h2 id="panelEditorTitle">新建面板</h2><p id="panelIdentity" class="hint"></p></div><span id="panelDirty" class="tag" hidden>未保存</span></div>
+                                        <div class="panel-form-grid">
+                                            <label class="field"><span>备注 <small id="panelRemarkCount">0 / 255</small></span><input id="panelRemark" placeholder="用于区分面板，不展示给聊天用户" autocomplete="off" /></label>
+                                            <div class="field"><span id="panelTargetLabel">作用范围</span><div id="panelTargetSelect"></div></div>
+                                        </div>
+                                        <label id="panelCreateTargets" class="field panel-target-field" hidden><span id="panelCreateTargetsLabel">用户 OpenID</span><textarea id="panelTargetIds" rows="3" placeholder="每行一个，或用逗号分隔，最多 20 个"></textarea><small>填写 OpenID，不是 QQ 号或群号。已有面板的场景和作用范围不能修改。</small></label>
+                                        <div class="panel-section-head panel-items-head"><h3>面板元素 <small id="panelItemCount">0 / 20</small></h3><div class="panel-actions"><button id="panelCopyToggle" class="btn" type="button" aria-expanded="false">从其他面板复制</button><button id="panelAddItem" class="btn" type="button">＋ 添加元素</button></div></div>
+                                        <div id="panelCopyBox" class="panel-copy" hidden>
+                                            <div class="panel-form-grid"><div class="field"><span id="panelCopyScopeLabel">来源场景</span><div id="panelCopyScopeSelect"></div></div><button id="panelCopyLoad" class="btn" type="button">查询来源面板</button></div>
+                                            <div id="panelCopyList" class="panel-copy-list"></div>
+                                            <p class="hint">只替换当前元素，不改变备注、作用范围和关联对象；保存后才提交到 QQ。</p>
+                                        </div>
+                                        <p class="hint">名称最多 15 字符，描述最多 30 字符，非 ASCII 字符计 2 个。拖动手柄或用上下按钮排序。</p>
+                                        <div id="panelItems" class="panel-items"></div>
+                                        <div class="panel-save-row"><button id="panelDelete" class="btn danger" type="button" hidden>删除面板</button></div>
+                                        <div id="panelSaveDock" class="save-dock panel-save-dock" hidden><span>面板有未保存的修改</span><button id="panelSave" class="btn primary" type="button">保存到 QQ</button></div>
+                                        <section id="panelTargetsManager" class="panel-target-manager" hidden>
+                                            <h3>关联对象</h3><p class="hint">这里单独提交，不会保存上面的元素修改。</p>
+                                            <p class="field">QQ 接口返回的关联对象</p><pre id="panelCurrentTargets" class="panel-current-targets"></pre>
+                                            <label class="field"><span id="panelManageTargetsLabel">本次操作的用户 OpenID</span><textarea id="panelManageIds" rows="3" placeholder="每行一个，或用逗号分隔，最多 20 个"></textarea></label>
+                                            <div class="panel-actions"><button id="panelTargetAdd" class="btn" type="button">添加关联</button><button id="panelTargetRemove" class="btn danger" type="button">移除关联</button></div>
+                                        </section>
+                                    </div>
+                                </div>
+                                <section id="globalMenuEditor" class="panel-box menu-editor" hidden>
+                                    <div class="panel-section-head">
+                                        <div><h2>全局自定义菜单</h2><p class="hint">每个机器人一份菜单，不区分上面的聊天场景。保存会替换 QQ 端整份菜单。</p></div>
+                                        <span id="menuDirty" class="tag" hidden>未保存</span>
+                                    </div>
+                                    <p class="hint">最多 10 个一级菜单，每个折叠菜单最多 5 个子项。一级名称最多 10 字符，子项名称最多 14 字符；这里汉字计 1 个字符。</p>
+                                    <fieldset id="menuFields" class="panel-controls" disabled>
+                                        <div class="panel-section-head">
+                                            <h3>菜单项 <small id="menuCount">0 / 10</small></h3>
+                                            <div class="panel-actions"><button id="menuClear" class="btn danger" type="button">清空编辑器</button><button id="menuAdd" class="btn" type="button">＋ 添加菜单项</button></div>
+                                        </div>
+                                        <p id="menuEmpty" class="empty">请先读取 QQ 端菜单。</p>
+                                        <div id="menuItems" class="menu-list"></div>
+                                        <p class="hint menu-sort-hint">拖动手柄或用上下按钮调整同级顺序。清空编辑器不会立即删除菜单，保存空菜单并确认后才会从 QQ 移除。</p>
+                                        <div id="menuSaveDock" class="save-dock panel-save-dock" hidden><span>菜单有未保存的修改</span><button id="menuSave" class="btn primary" type="button">保存菜单到 QQ</button></div>
+                                    </fieldset>
+                                </section>
+                            </fieldset>
+                        </section>
+                        <section id="page-decoration" class="page" aria-label="消息追加配置">
+                            <section id="messageDecor" class="panel-box message-decor" aria-label="消息追加配置">
+                                <div class="panel-section-head">
+                                    <div><h2>消息追加配置</h2><p class="hint">保存后立即生效。仅作用于纯文本和 Markdown 消息。</p></div>
+                                    <span id="decorDirty" class="tag" hidden>未保存</span>
+                                </div>
+                                <div class="decor-scope">
+                                    <label class="field decor-bot-field"><span>配置对象</span><div id="decorBotSelect"></div></label>
+                                    <span id="decorScopeTag" class="tag" hidden>单独配置</span>
+                                    <button id="decorInherit" class="btn" type="button" hidden>恢复继承全局默认</button>
+                                </div>
+                                <p id="decorScopeHint" class="hint decor-scope-hint"></p>
+                                <div class="decor-switches">
+                                    <label class="decor-switch"><span><strong>自动追加按钮</strong><small>默认关闭；开启后按下面配置的按钮行追加</small></span><span class="toggle"><input id="decorButtonsEnabled" type="checkbox" aria-label="自动追加按钮" /><i></i></span></label>
+                                    <label class="decor-switch"><span><strong>覆盖原按钮</strong><small>默认关闭；关闭时在原有按钮后面追加</small></span><span class="toggle"><input id="decorButtonsOverride" type="checkbox" aria-label="覆盖原按钮" /><i></i></span></label>
+                                    <label class="decor-switch"><span><strong>消息底部追加内容</strong><small>默认关闭；支持文本或 Markdown</small></span><span class="toggle"><input id="decorFooterEnabled" type="checkbox" aria-label="消息底部追加内容" /><i></i></span></label>
+                                    <label class="decor-switch"><span><strong>自动追加自动建议</strong><small>默认关闭；仅私聊文本 / Markdown 生效，最多 3 条</small></span><span class="toggle"><input id="decorSuggestEnabled" type="checkbox" aria-label="自动追加自动建议" /><i></i></span></label>
+                                </div>
+                                <label id="decorFooterField" class="field decor-footer"><span>底部内容</span><textarea id="decorFooterText" rows="3" placeholder="支持 Markdown，例如：> 点击[支持一下](mqqapi://aio/inlinecmd?command=支持沫狐&amp;enter=false&amp;reply=false)"></textarea><small>只在上面开关打开时生效；Markdown 语法仅在 Markdown 消息里渲染。流式回复也会带上这段内容。</small></label>
+                                <div id="decorSuggestField" class="field decor-suggest"><span>自动建议</span>
+                                    <div class="decor-suggest-inputs">
+                                        <input id="decorSuggest1" maxlength="20" placeholder="建议 1（最多 20 字）" autocomplete="off" />
+                                        <input id="decorSuggest2" maxlength="20" placeholder="建议 2（最多 20 字）" autocomplete="off" />
+                                        <input id="decorSuggest3" maxlength="20" placeholder="建议 3（最多 20 字）" autocomplete="off" />
+                                    </div>
+                                    <small>只在上面开关打开时生效；留空的条目不发送。用户点击后直接作为消息发送，流式回复也会带上。</small>
+                                </div>
+                                <div class="panel-section-head decor-buttons-head">
+                                    <div><h3>按钮配置 <small id="decorButtonCount">0 行 / 0 个按钮</small></h3><p class="hint">点下面的按钮预览即可编辑。改完记得点保存配置。</p></div>
+                                    <div class="panel-actions"><button id="decorAddRow" class="btn" type="button">＋ 添加一行</button></div>
+                                </div>
+                                <div id="decorRows" class="decor-rows"></div>
+                                <div class="panel-save-row"><button id="decorReset" class="btn danger" type="button">恢复默认</button><button id="decorSave" class="btn primary" type="button">保存配置</button></div>
+                                <p class="hint decor-footnote">「全局默认」作用于所有没单独配置的机器人；给某个机器人保存一次配置后，就只影响它自己。</p>
+                            </section>
+                        </section>
+                    </div>
                 </div>
-            </section>
+            </div>
         </main>
     </div>
 

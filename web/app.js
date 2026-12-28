@@ -663,18 +663,22 @@
       $('page-' + name).classList.toggle('active', name === page);
       var nav = $(PAGE_NAV[name]);
       nav.classList.toggle('active', name === page);
-      if (name === page) nav.setAttribute('aria-current', 'page');
-      else nav.removeAttribute('aria-current');
+      if (name === page) {
+        nav.setAttribute('aria-current', 'page');
+        if (nav.scrollIntoView) nav.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } else {
+        nav.removeAttribute('aria-current');
+      }
     });
     var inner = document.querySelector('.inner');
     inner.classList.toggle('panel-wide', page === 'panels');
     inner.classList.toggle('error-wide', page === 'errors');
     inner.classList.toggle('decoration-wide', page === 'decoration');
-    $('openManualBtn').hidden = page !== 'bots';
-    $('openBindBtn').hidden = page !== 'bots';
-    $('refreshBtn').hidden = page !== 'bots';
+    $('botActions').hidden = page !== 'bots';
     $('pageTitle').textContent = PAGE_TITLES[page][0];
     $('pageSubtitle').textContent = PAGE_TITLES[page][1];
+    var mainEl = document.querySelector('.main');
+    if (mainEl) mainEl.scrollTop = 0;
     updateDirty();
     if (page === 'panels') panelController.open();
     if (page === 'decoration') decorController.open();

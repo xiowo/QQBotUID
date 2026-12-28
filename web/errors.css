@@ -49,7 +49,5 @@
     .error-filters { gap: 12px; }
     .error-bot-filter { flex-basis: 200px; max-width: none; }
     .error-filters > .error-segments { width: 100%; }
-    .sidebar .nav { gap: 4px; }
-    .sidebar .nav-item { padding-inline: 6px; font-size: 12px; white-space: nowrap; }
     .error-pager { gap: 8px; }
 }
