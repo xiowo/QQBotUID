@@ -150,6 +150,11 @@ def _qq_error_text(data: Any) -> str:
     return brief_text(data, 200) or "平台拒绝发送"
 
 
+def _control_ack(ok: bool, error: str = "") -> str:
+    """控制包（禁言/踢人/撤回）回执：成功回 ``ok``，失败回 ``__send_error__:<原因>``。"""
+    return "ok" if ok else f"{SEND_ERROR_PREFIX}{error or '平台调用失败'}"
+
+
 def _warn_no_target(send: MessageSend) -> None:
     """发送目标推断不出来时统一告警"""
     logger.warning(
@@ -435,6 +440,8 @@ async def _admin_mute(bot: "QQBotUID", data: Dict[str, Any]) -> Dict[str, Any]:
     body: Dict[str, Any] = {"ok": ok}
     if not ok:
         body["error"] = _qq_error_text(raw)
+    else:
+        await bot.report_mute(group_id, openids, seconds)
     return body
 
 
@@ -1023,7 +1030,7 @@ class QQBotUID:
         ack.content = [Message(type="recall_message_id", data={"echo": send.echo, "id": message_id})]
         await self.bridge.push(ack)
 
-    async def handle_ban(self, data: Dict[str, Any]) -> None:
+    async def handle_ban(self, data: Dict[str, Any]) -> str:
         """核心 bot.ban() 下发的禁言"""
         user_id = str(data.get("user_id") or "")
         group_id = str(data.get("group_id") or "")
@@ -1037,13 +1044,59 @@ class QQBotUID:
                     duration=data.get("duration"),
                 )
             )
-            return
-        ok, _ = await self.sender.set_group_members_mute(group_id, [user_id], seconds)
+            return _control_ack(False, "禁言参数不完整")
+        ok, resp = await self.sender.set_group_members_mute(group_id, [user_id], seconds)
         if ok:
+            await self.report_mute(group_id, [user_id], seconds)
             if seconds:
                 logger.info(t("[QQBotUID] 已禁言 {user_id} {sec} 秒", user_id=user_id, sec=seconds))
             else:
                 logger.info(t("[QQBotUID] 已解除禁言 {user_id}", user_id=user_id))
+        return _control_ack(ok, "" if ok else _qq_error_text(resp))
+
+    async def handle_kick(self, data: Dict[str, Any]) -> str:
+        """核心 bot.kick() 下发的踢人"""
+        user_id = str(data.get("user_id") or "")
+        group_id = str(data.get("group_id") or "")
+        if not user_id or not group_id:
+            logger.warning(
+                t(
+                    "[QQBotUID] 踢人参数不完整，已忽略: user={user_id} group={group_id}",
+                    user_id=user_id,
+                    group_id=group_id,
+                )
+            )
+            return _control_ack(False, "踢人参数不完整")
+        ok, resp = await self.sender.kick_group_members(group_id, [user_id])
+        if ok:
+            logger.info(t("[QQBotUID] 已踢出 {user_id}", user_id=user_id))
+        return _control_ack(ok, "" if ok else _qq_error_text(resp))
+
+    async def report_mute(self, group_id: str, user_ids: List[str], seconds: int) -> None:
+        """禁言/解禁成功后补报标准 meta-group_ban。"""
+        bot_self_id = str(self.config.self_id or "")
+        for user_id in user_ids:
+            if not user_id:
+                continue
+            data: Dict[str, object] = {
+                "user_id": user_id,
+                "group_id": group_id,
+                "duration": max(seconds, 0),
+            }
+            if bot_self_id:
+                data["operator_id"] = bot_self_id
+            receive = MessageReceive(
+                bot_id=self.config.platform_bot_id,
+                bot_self_id=bot_self_id,
+                msg_id="",
+                user_type="group",
+                group_id=group_id,
+                user_id=user_id,
+                sender={},
+                user_pm=6,
+                content=[Message(type="meta-group_ban", data=data)],
+            )
+            await self.bridge.push(receive)
 
     async def handle_core_send(self, send: MessageSend) -> Optional[Union[str, List[str], _Deferred]]:
         if not send.content:
@@ -1061,10 +1114,12 @@ class QQBotUID:
         if first.type == "excute_delete_message" and isinstance(first.data, dict):
             mid = str(first.data.get("message_id") or "")
             endpoint = recall_endpoint(send, mid) if mid else None
-            return mid if endpoint and await self.sender.delete(endpoint) else None
+            ok = bool(endpoint and await self.sender.delete(endpoint))
+            return mid if ok else _control_ack(False, "撤回失败")
         if first.type == "excute_ban_user" and isinstance(first.data, dict):
-            await self.handle_ban(first.data)
-            return None
+            return await self.handle_ban(first.data)
+        if first.type == "excute_kick_user" and isinstance(first.data, dict):
+            return await self.handle_kick(first.data)
         node = next((item for item in send.content if item.type == "node" and isinstance(item.data, list)), None)
         if node is not None:
             message_ids = await self.send_node_items(send, node.data, send.msg_id)
