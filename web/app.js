@@ -7,6 +7,7 @@
   var panelController;
   var errorController;
   var decorController;
+  var pushController;
   var activePage = 'bots';
   var state = {
     bots: [],
@@ -134,6 +135,7 @@
       if (activePage === 'panels') panelController.open();
     }
     if (decorController) decorController.setBots(state.bots);
+    if (pushController) pushController.setBots(state.bots);
     if (!state.bots.length) {
       botList.innerHTML = '<div class="empty">还没有 Bot。点右上角「手动添加」填写 QQ 号 / AppID / Secret，'
         + '或点「扫码添加」用手机 QQ 授权后自动写入。</div>';
@@ -648,17 +650,43 @@
   panelController = window.QQBotPanels({ api: api, toast: showToast, confirm: openConfirm });
   errorController = window.QQBotErrors({ api: api, toast: showToast });
   decorController = window.QQBotDecoration({ api: api, toast: showToast, confirm: openConfirm });
+  pushController = window.QQBotPush({ api: api, toast: showToast, confirm: openConfirm });
 
   var PAGE_TITLES = {
     bots: ['Bot 管理', '管理接入早柚核心的 QQ 官方机器人'],
     errors: ['错误统计', '查看 QQ API 请求失败记录与错误类型'],
     panels: ['指令面板', '按机器人和场景配置 QQ 官方指令面板'],
     decoration: ['消息追加', '配置每条消息自动追加的按钮、底部内容与自动建议'],
+    push: ['批量推送', '导入好友列表或选择群聊，向目标批量发送主动消息'],
   };
-  var PAGE_NAV = { bots: 'navBots', errors: 'navErrors', panels: 'navPanels', decoration: 'navDecoration' };
+  var PAGE_NAV = {
+    bots: 'navBots',
+    errors: 'navErrors',
+    panels: 'navPanels',
+    decoration: 'navDecoration',
+    push: 'navPush',
+  };
+  var PAGE_KEY = 'qqbotuid.page';
+
+  function savePage(page) {
+    try {
+      localStorage.setItem(PAGE_KEY, page);
+    } catch (err) {
+    }
+  }
+
+  function savedPage() {
+    try {
+      var page = localStorage.getItem(PAGE_KEY);
+      return page && PAGE_TITLES[page] ? page : 'bots';
+    } catch (err) {
+      return 'bots';
+    }
+  }
 
   function doSwitchPage(page) {
     activePage = page;
+    savePage(page);
     Object.keys(PAGE_NAV).forEach(function (name) {
       $('page-' + name).classList.toggle('active', name === page);
       var nav = $(PAGE_NAV[name]);
@@ -674,6 +702,7 @@
     inner.classList.toggle('panel-wide', page === 'panels');
     inner.classList.toggle('error-wide', page === 'errors');
     inner.classList.toggle('decoration-wide', page === 'decoration');
+    inner.classList.toggle('push-wide', page === 'push');
     $('botActions').hidden = page !== 'bots';
     $('pageTitle').textContent = PAGE_TITLES[page][0];
     $('pageSubtitle').textContent = PAGE_TITLES[page][1];
@@ -683,6 +712,7 @@
     if (page === 'panels') panelController.open();
     if (page === 'decoration') decorController.open();
     if (page === 'errors') errorController.open();
+    if (page === 'push') pushController.open();
   }
 
   function switchPage(page) {
@@ -705,6 +735,7 @@
   on('navErrors', 'click', function () { switchPage('errors'); });
   on('navPanels', 'click', function () { switchPage('panels'); });
   on('navDecoration', 'click', function () { switchPage('decoration'); });
+  on('navPush', 'click', function () { switchPage('push'); });
 
   var THEME_KEY = 'qqbotuid.theme';
   var themeMode = 'global';
@@ -739,7 +770,10 @@
   renderThemeSelect();
 
   function boot() {
-    load(true);
+    load(true).then(function () {
+      var page = savedPage();
+      if (page && page !== 'bots') doSwitchPage(page);
+    });
   }
 
   if (SDK && SDK.ready) SDK.ready.then(boot, boot);

@@ -1,6 +1,6 @@
 import json
 import time
-from typing import Any, Dict, ClassVar, Optional
+from typing import Any, List, Dict, ClassVar, Optional
 from datetime import datetime
 
 from sqlmodel import Field, col
@@ -73,6 +73,21 @@ class QQBotUIDGroupState(BaseBotIDModel, table=True):
     ) -> Optional["QQBotUIDGroupState"]:
         return await cls._fetch(session, bot_id, group_openid)
 
+    @classmethod
+    @with_read_session
+    async def list_proactive(
+        cls,
+        session: AsyncSession,
+        bot_id: str,
+    ) -> List["QQBotUIDGroupState"]:
+        """开启了主动消息权限的群。"""
+        stmt = (
+            select(cls)
+            .where(col(cls.bot_id) == bot_id, col(cls.allow_proactive_msg) == True)  # noqa: E712
+            .order_by(col(cls.updated_at).desc())
+        )
+        return list((await session.execute(stmt)).scalars().all())
+
 
 async def _upsert(bot_id: str, group_openid: str, values: Dict[str, Any]) -> None:
     bot_id = str(bot_id or "").strip()
@@ -144,6 +159,11 @@ async def get_proactive_permission(bot_id: str, group_openid: str) -> Optional[b
     """群主动消息权限；没记录过返回 None。"""
     row = await get_group_state(bot_id, group_openid)
     return row.allow_proactive_msg if row is not None else None
+
+
+async def list_proactive_groups(bot_id: str) -> List["QQBotUIDGroupState"]:
+    """群状态里开启了主动消息的群。"""
+    return await QQBotUIDGroupState.list_proactive(bot_id)
 
 
 @site.register_admin

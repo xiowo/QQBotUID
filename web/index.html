@@ -10,6 +10,7 @@
         document.write('<link rel="stylesheet" href="./app.css?v=' + Date.now() + '">');
         document.write('<link rel="stylesheet" href="./panels.css?v=' + Date.now() + '">');
         document.write('<link rel="stylesheet" href="./errors.css?v=' + Date.now() + '">');
+        document.write('<link rel="stylesheet" href="./push.css?v=' + Date.now() + '">');
     </script>
 </head>
 
@@ -48,6 +49,13 @@
                     <path d="m18 15 .8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15Z" />
                 </svg>
                 <span>消息追加</span>
+            </button>
+            <button id="navPush" class="nav-item" type="button">
+                <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 3 10 14" />
+                    <path d="m21 3-7 18-4-7-7-4 18-7Z" />
+                </svg>
+                <span>批量推送</span>
             </button>
         </nav>
         <div class="top-head">
@@ -208,6 +216,140 @@
                                 <p class="hint decor-footnote">「全局默认」作用于所有没单独配置的机器人；给某个机器人保存一次配置后，就只影响它自己。</p>
                             </section>
                         </section>
+                        <section id="page-push" class="page" aria-label="批量推送">
+                            <section class="panel-box push-panel">
+                                <div class="push-head">
+                                    <label class="field push-bot-field"><span>推送机器人</span><div id="pushBot"></div></label>
+                                    <div class="push-tab-row">
+                                        <div class="push-tabs" role="tablist" aria-label="推送类型">
+                                            <button id="pushTabDirect" class="btn active" type="button" role="tab" aria-selected="true" aria-controls="pushDirectPane" data-push-tab="direct">私聊推送</button>
+                                            <button id="pushTabGroup" class="btn" type="button" role="tab" aria-selected="false" aria-controls="pushGroupPane" data-push-tab="group">群聊推送</button>
+                                        </div>
+                                        <div class="push-config-actions">
+                                            <button id="pushOpenSettings" class="btn" type="button">测试目标配置</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="pushJob" class="push-job" hidden>
+                                    <div class="push-job-head">
+                                        <strong id="pushJobTitle">推送进度</strong>
+                                        <span id="pushJobStats" class="push-status"></span>
+                                    </div>
+                                    <div class="push-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="pushJobBar"></i></div>
+                                    <p id="pushJobNote" class="hint"></p>
+                                    <div class="push-job-foot">
+                                        <div id="pushJobErrors" class="push-errors"></div>
+                                        <button id="pushJobStop" class="btn danger" type="button">取消任务</button>
+                                    </div>
+                                </div>
+                                <div id="pushDirectPane" class="push-pane" role="tabpanel" aria-labelledby="pushTabDirect">
+                                    <div class="push-scope-row">
+                                        <span class="push-scope-label">推送范围</span>
+                                        <div class="push-scope" role="radiogroup" aria-label="私聊推送范围">
+                                            <button id="pushDirectScopeAll" class="btn active" type="button" role="radio" aria-checked="true">全量推送</button>
+                                            <button id="pushDirectScopeRecent" class="btn" type="button" role="radio" aria-checked="false">最近使用</button>
+                                        </div>
+                                        <label id="pushDirectDaysField" class="push-days-field" hidden><span>近</span><input id="pushDirectDays" type="number" min="1" max="366" step="1" value="7" inputmode="numeric" aria-label="最近使用统计天数" /><span>天</span></label>
+                                        <span id="pushDirectScopeHint" class="push-status">全量推送会向导入的 CSV 列表逐个发送。</span>
+                                    </div>
+                                    <div id="pushImportBox" class="push-import">
+                                        <div class="push-import-row">
+                                            <h3>导入好友列表</h3>
+                                            <p id="pushImportStatus" class="push-status">尚未导入 CSV 文件。</p>
+                                            <div class="panel-actions">
+                                                <input id="pushCsvFile" type="file" accept=".csv,text/csv" hidden />
+                                                <button id="pushImportBtn" class="btn" type="button">选择 CSV 文件</button>
+                                                <button id="pushClearUsers" class="btn danger" type="button" hidden>清空列表</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="pushDirectRecentBox" class="push-recent" hidden>
+                                        <div class="push-recent-row">
+                                            <h3>最近使用用户</h3>
+                                            <p id="pushDirectRecentStatus" class="push-status">正在读取最近使用用户…</p>
+                                            <div class="panel-actions">
+                                                <button id="pushDirectRecentRefresh" class="btn" type="button">刷新</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="pushGroupPane" class="push-pane" role="tabpanel" aria-labelledby="pushTabGroup" hidden>
+                                    <div class="push-scope-row">
+                                        <span class="push-scope-label">推送范围</span>
+                                        <div class="push-scope" role="radiogroup" aria-label="群聊推送范围">
+                                            <button id="pushGroupScopeAll" class="btn active" type="button" role="radio" aria-checked="true">全量推送</button>
+                                            <button id="pushGroupScopeRecent" class="btn" type="button" role="radio" aria-checked="false">最近使用</button>
+                                        </div>
+                                        <label id="pushGroupDaysField" class="push-days-field" hidden><span>近</span><input id="pushGroupDays" type="number" min="1" max="366" step="1" value="7" inputmode="numeric" aria-label="最近使用统计天数" /><span>天</span></label>
+                                        <span id="pushGroupScopeHint" class="push-status">全量推送会向所有已开启主动消息的群发送。</span>
+                                    </div>
+                                    <div id="pushGroupAllBox" class="push-recent">
+                                        <div class="push-recent-row">
+                                            <h3>全部群</h3>
+                                            <p id="pushGroupAllStatus" class="push-status">正在读取群列表…</p>
+                                            <div class="panel-actions">
+                                                <button id="pushGroupRefresh" class="btn" type="button">刷新群列表</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="pushGroupRecentBox" class="push-recent" hidden>
+                                        <div class="push-recent-row">
+                                            <h3>最近使用的群</h3>
+                                            <p id="pushGroupRecentStatus" class="push-status">正在读取最近使用的群…</p>
+                                            <div class="panel-actions">
+                                                <button id="pushGroupRecentRefresh" class="btn" type="button">刷新</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="field push-content-field">
+                                    <div class="push-content-head">
+                                        <span>推送内容</span>
+                                        <div class="push-content-tools">
+                                            <button id="pushImageBtn" class="btn" type="button">添加图片</button>
+                                            <label class="push-preview-switch"><span>预览</span><span class="toggle"><input id="pushPreviewToggle" type="checkbox" aria-label="开启推送预览" /><i></i></span></label>
+                                        </div>
+                                    </div>
+                                    <input id="pushImageFile" type="file" accept="image/*" multiple hidden />
+                                    <div id="pushContentRow" class="push-content-row">
+                                        <textarea id="pushContent" rows="6" placeholder="输入要推送的消息内容"></textarea>
+                                        <div id="pushPreviewPane" class="push-preview-pane" hidden aria-label="推送内容预览">
+                                            <div id="pushPreviewText" class="push-preview-bubble"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="push-extra-inline">
+                                    <div class="push-extra-head">
+                                        <div class="push-extra-title">
+                                            <h3>按钮配置 <small id="pushBtnCount">0 行 / 0 个按钮</small></h3>
+                                        </div>
+                                        <div class="panel-actions">
+                                            <button id="pushBtnAddRow" class="btn" type="button">＋ 添加一行</button>
+                                            <button id="pushSaveExtra" class="btn primary" type="button">暂存</button>
+                                        </div>
+                                    </div>
+                                    <div id="pushBtnRows" class="push-btn-rows"></div>
+                                    <div id="pushSuggestSection" class="push-extra-suggest">
+                                        <div class="push-extra-section-head">
+                                            <h3>自动建议</h3>
+                                        </div>
+                                        <div class="push-suggest-inputs">
+                                            <input id="pushSuggest1" maxlength="20" placeholder="建议 1" autocomplete="off" />
+                                            <input id="pushSuggest2" maxlength="20" placeholder="建议 2" autocomplete="off" />
+                                            <input id="pushSuggest3" maxlength="20" placeholder="建议 3" autocomplete="off" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="push-actions">
+                                    <p id="pushTestResult" class="push-status" role="status"></p>
+                                    <div class="push-action-buttons">
+                                        <button id="pushTestBtn" class="btn" type="button">推送测试</button>
+                                        <button id="pushStartBtn" class="btn primary" type="button">正式推送</button>
+                                    </div>
+                                </div>
+                                <div id="pushSaveDock" class="save-dock panel-save-dock" hidden><span id="pushSaveDockText">推送配置有未保存的修改</span><button id="pushSaveDockBtn" class="btn primary" type="button">暂存</button></div>
+                            </section>
+                        </section>
                     </div>
                 </div>
             </div>
@@ -316,6 +458,36 @@
         </div>
     </div>
 
+    <div id="pushSettingsModal" class="modal" hidden>
+        <div class="modal-mask" data-close="1"></div>
+        <div class="modal-card push-settings-card" role="dialog" aria-modal="true" aria-labelledby="pushSettingsTitle">
+            <header class="modal-head">
+                <div>
+                    <h2 id="pushSettingsTitle">测试目标设置</h2>
+                </div>
+                <button id="pushCloseSettings" class="icon-btn" type="button" title="关闭" aria-label="关闭">✕</button>
+            </header>
+            <div class="modal-body push-settings-body">
+                <div class="field"><span>测试用户 OpenID</span>
+                    <div class="tag-input" id="pushSettingUserBox">
+                        <span class="tag-list" id="pushSettingUserTags"></span>
+                        <input id="pushSettingUser" type="text" autocomplete="off" placeholder="输入 OpenID 后按回车添加" />
+                    </div>
+                </div>
+                <div class="field"><span>测试群 OpenID</span>
+                    <div class="tag-input" id="pushSettingGroupBox">
+                        <span class="tag-list" id="pushSettingGroupTags"></span>
+                        <input id="pushSettingGroup" type="text" autocomplete="off" placeholder="输入 OpenID 后按回车添加" />
+                    </div>
+                </div>
+            </div>
+            <footer class="modal-foot">
+                <button id="pushCancelSettings" class="btn" type="button">取消</button>
+                <button id="pushSaveSettings" class="btn primary" type="button">保存设置</button>
+            </footer>
+        </div>
+    </div>
+
     <div id="saveDock" class="save-dock hidden"><span>配置有未保存的修改</span><button id="saveBtn" class="btn primary"
             type="button">保存变更</button></div>
     <div id="toast" class="toast" role="status"></div>
@@ -324,6 +496,7 @@
         document.write('<script src="./panels.js?v=' + Date.now() + '"><\/script>');
         document.write('<script src="./decoration.js?v=' + Date.now() + '"><\/script>');
         document.write('<script src="./errors.js?v=' + Date.now() + '"><\/script>');
+        document.write('<script src="./push.js?v=' + Date.now() + '"><\/script>');
         document.write('<script src="./app.js?v=' + Date.now() + '"><\/script>');
     </script>
 </body>

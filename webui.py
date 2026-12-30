@@ -28,6 +28,20 @@ from .bots_store import (
 )
 from .error_store import ErrorBot, ErrorResponse, QQBotUIDAPIError
 from .custom_config import decoration_payload, save_custom_config, delete_custom_config
+from .push_service import (
+    PushError,
+    RECENT_DAYS,
+    push_manager,
+    send_push_test,
+    list_push_groups,
+    list_recent_targets,
+    get_push_settings,
+    save_push_settings,
+    get_push_extra,
+    save_push_extra,
+    save_push_image,
+    get_push_image_data_url,
+)
 
 WEB_DIR = Path(__file__).with_name("web")
 
@@ -141,6 +155,149 @@ async def qqbotuid_errors(
 @api.get("/bots")
 async def qqbotuid_bots():
     return {"status": 0, "msg": "ok", "data": {"bots": _rows_payload()}}
+
+
+@api.get("/push/groups")
+async def qqbotuid_push_groups(appid: str = Query("", max_length=128)):
+    try:
+        groups = await list_push_groups(appid)
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": {"groups": groups}}
+
+
+@api.get("/push/recent")
+async def qqbotuid_push_recent(
+    appid: str = Query("", max_length=128),
+    target_type: str = Query("direct", max_length=16),
+    days: int = Query(RECENT_DAYS, ge=1, le=366),
+):
+    try:
+        result = await list_recent_targets(appid, target_type, days)
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": result}
+
+
+@api.get("/push/settings")
+async def qqbotuid_push_settings(appid: str = Query("", max_length=128)):
+    try:
+        settings = await asyncio.to_thread(get_push_settings, appid)
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": settings}
+
+
+@api.post("/push/settings")
+async def qqbotuid_push_save_settings(data: dict[str, Any]):
+    try:
+        settings = await asyncio.to_thread(
+            save_push_settings,
+            str(data.get("appid") or ""),
+            data.get("test_users"),
+            data.get("test_groups"),
+        )
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": settings}
+
+
+@api.get("/push/extra")
+async def qqbotuid_push_extra(appid: str = Query("", max_length=128)):
+    try:
+        extra = await asyncio.to_thread(get_push_extra, appid)
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": extra}
+
+
+@api.post("/push/extra")
+async def qqbotuid_push_save_extra(data: dict[str, Any]):
+    try:
+        extra = await asyncio.to_thread(
+            save_push_extra,
+            str(data.get("appid") or ""),
+            data.get("buttons"),
+            data.get("suggest_prompts"),
+            data.get("content"),
+        )
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": extra}
+
+
+@api.post("/push/image")
+async def qqbotuid_push_image_upload(data: dict[str, Any]):
+    try:
+        result = await asyncio.to_thread(save_push_image, data.get("data"))
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": result}
+
+
+@api.get("/push/image")
+async def qqbotuid_push_image_preview(name: str = Query("", max_length=64)):
+    try:
+        result = await asyncio.to_thread(get_push_image_data_url, name)
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": result}
+
+
+@api.post("/push/test")
+async def qqbotuid_push_test(data: dict[str, Any]):
+    try:
+        result = await send_push_test(
+            str(data.get("appid") or ""),
+            data.get("target_type"),
+            data.get("target_ids"),
+            str(data.get("content") or ""),
+        )
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": result}
+
+
+@api.post("/push/start")
+async def qqbotuid_push_start(data: dict[str, Any]):
+    targets = data.get("targets")
+    if not isinstance(targets, list):
+        targets = []
+    try:
+        job = await push_manager.start(
+            str(data.get("appid") or ""),
+            data.get("target_type"),
+            [str(item) for item in targets],
+            str(data.get("content") or ""),
+        )
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": job}
+
+
+@api.get("/push/job")
+async def qqbotuid_push_current_job(
+    appid: str = Query("", max_length=128),
+    target_type: str = Query("direct", max_length=16),
+):
+    return {"status": 0, "msg": "ok", "data": {"job": push_manager.current(appid, target_type)}}
+
+
+@api.get("/push/job/{job_id}")
+async def qqbotuid_push_job(job_id: str):
+    job = push_manager.get(job_id)
+    if job is None:
+        return {"status": 1, "msg": "推送任务不存在或已过期", "data": None}
+    return {"status": 0, "msg": "ok", "data": job}
+
+
+@api.post("/push/job/{job_id}/stop")
+async def qqbotuid_push_job_stop(job_id: str):
+    try:
+        job = push_manager.stop(job_id)
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": job}
 
 
 @api.get("/decoration")

@@ -1,5 +1,5 @@
 import time
-from typing import ClassVar, Optional
+from typing import Dict, List, ClassVar, Optional
 
 from sqlmodel import Field, col
 from sqlalchemy import Table, UniqueConstraint, select
@@ -94,6 +94,27 @@ class QQBotUIDGroupInfo(BaseBotIDModel, table=True):
         group_openid: str,
     ) -> Optional["QQBotUIDGroupInfo"]:
         return await cls._fetch(session, bot_id, group_openid)
+
+    @classmethod
+    @with_read_session
+    async def select_map(
+        cls,
+        session: AsyncSession,
+        bot_id: str,
+        group_openids: List[str],
+    ) -> Dict[str, "QQBotUIDGroupInfo"]:
+        """按 group_openid 批量取群信息。"""
+        if not group_openids:
+            return {}
+        stmt = select(cls).where(
+            col(cls.bot_id) == bot_id,
+            col(cls.group_openid).in_(group_openids),
+        )
+        return {row.group_openid: row for row in (await session.execute(stmt)).scalars().all()}
+
+
+async def get_group_info_map(bot_id: str, group_openids: List[str]) -> Dict[str, "QQBotUIDGroupInfo"]:
+    return await QQBotUIDGroupInfo.select_map(bot_id, group_openids)
 
 
 @site.register_admin
