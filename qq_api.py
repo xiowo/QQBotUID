@@ -1,5 +1,6 @@
 import re
 import time
+import uuid
 import base64
 import random
 import shutil
@@ -9,7 +10,7 @@ import binascii
 import tempfile
 import subprocess
 from io import BytesIO
-from typing import Any, Dict, List, Tuple, Union, Optional
+from typing import Any, Dict, List, Tuple, Optional
 from pathlib import Path
 from datetime import datetime, timedelta
 from functools import lru_cache
@@ -437,7 +438,6 @@ class MaterialImage:
     size: Optional[Tuple[int, int]] = None
 
 
-_FALLBACK_TAG = "_qqbotuid_fallback"
 _PLAIN_URL_TAG = "_qqbotuid_plain_url"
 
 
@@ -446,38 +446,31 @@ def patch_plain_url_image() -> None:
     if current is None or getattr(current, _PLAIN_URL_TAG, False):
         return
 
-    async def _convert(message: Message, bot_id: str, bot_self_id: str) -> List[Message]:
+    async def _convert(message: Message, bot_id: str, bot_self_id: str, *args: Any, **kwargs: Any) -> List[Message]:
         data = message.data
         if isinstance(data, str) and data.startswith(("http://", "https://")):
             message = Message(type="image", data=f"link://{data}")
-        return await current(message, bot_id, bot_self_id)
+        return await current(message, bot_id, bot_self_id, *args, **kwargs)
 
     setattr(_convert, _PLAIN_URL_TAG, True)
     core_segment._convert_message_to_image = _convert
 
 
 def patch_image_fallback() -> None:
-    """接管核心的 _image_to_url，给没有图床的情况补一条 base64 退路。"""
+    """兼容 QQ 发图：纯 http(s) 图片地址转成 link://，图床退路由核心自己处理。"""
     patch_plain_url_image()
-    current = getattr(core_segment, "_image_to_url", None)
-    if current is None or getattr(current, _FALLBACK_TAG, False):
-        return
 
-    async def _fallback(image: Union[str, bytes], send_type: str, message: Message) -> List[Message]:
-        has_host = core_segment.IS_UPLOAD and core_segment.pclient is not None
-        no_host = (send_type == "link_remote" and not has_host) or (
-            send_type == "link_local" and not core_segment.pic_srv
-        )
-        if not no_host:
-            return await current(image, send_type, message)
-        fallback = [core_segment.MessageSegment.image(image)]
-        size = image_size(image) if isinstance(image, bytes) else None
-        if size is not None:
-            fallback.append(core_segment.MessageSegment.image_size(size))
-        return fallback
 
-    setattr(_fallback, _FALLBACK_TAG, True)
-    core_segment._image_to_url = _fallback
+async def _legacy_pclient_upload(raw: bytes) -> Optional[str]:
+    client = getattr(core_segment, "pclient", None)
+    if client is None or not hasattr(client, "upload"):
+        return None
+    try:
+        url = await client.upload(f"{uuid.uuid4()}.jpg", BytesIO(raw))
+    except Exception as e:
+        logger.warning(f"[QQBotUID] 旧版 pclient 上传失败: {e}")
+        return None
+    return url if isinstance(url, str) and url else None
 
 
 async def core_upload_image(raw: bytes) -> Optional[MaterialImage]:
@@ -487,25 +480,19 @@ async def core_upload_image(raw: bytes) -> Optional[MaterialImage]:
     if not content_type:
         logger.warning("[QQBotUID] 图床只支持 png/jpeg/gif/webp，已跳过该图片")
         return None
-    if core_segment.pclient is not None:
-        send_type = "link_remote"
-    elif core_segment.SERVER == "local" and core_segment.pic_srv:
-        send_type = "link_local"
-    else:
-        logger.debug("[QQBotUID] 图片转链接已开启，但没拿到图床客户端（检查 PicUploader 是否配好）")
-        return None
+    from gsuid_core.utils.upload import upload_media
+
     try:
-        messages = await core_segment._image_to_url(raw, send_type, Message(type="image", data=raw))
+        result = await upload_media(raw, media_kind="image", scope="all", purpose="markdown")
     except Exception as e:
-        logger.warning(f"[QQBotUID] 核心图床上传失败，改用素材管理: {e}")
-        return None
-    for message in messages:
-        if message.type == "image" and isinstance(message.data, str):
-            url = public_image_url(message.data)
-            if url:
-                logger.debug(f"[QQBotUID] 图片已转链接(核心图床): {url[:64]}")
-                return MaterialImage(url=url, size=image_size(raw))
-    return None
+        logger.warning(f"[QQBotUID] 核心图床新接口上传失败，尝试旧版 pclient: {e}")
+        url = await _legacy_pclient_upload(raw)
+        if not url:
+            return None
+        logger.debug(f"[QQBotUID] 图片已转链接(旧版 pclient): {url[:64]}")
+        return MaterialImage(url=url, size=image_size(raw))
+    logger.debug(f"[QQBotUID] 图片已转链接(核心图床): {result.url[:64]}")
+    return MaterialImage(url=result.url, size=image_size(raw))
 
 
 async def _post_json(

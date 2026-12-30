@@ -42,9 +42,10 @@ _MODULES = (
     "runner",
 )
 
-_UPLOAD_HINT = "pclient"
+_UPLOAD_HINTS = ("register_image_host", "register_media_host", "pclient")
 _EXTRA_UPLOAD_PLUGINS: tuple[str, ...] = ()
 _ACTIVE_UPLOAD_PLUGINS: list[str] = []
+_LEGACY_UPLOAD_PLUGINS: list[str] = []
 _UPLOAD_CONFIGS: list[Any] = []
 _PLUGIN_CONFIGS: list[Any] = []
 
@@ -409,14 +410,15 @@ def _plugin_dirs() -> list[Path]:
     return sorted(p for p in root.iterdir() if p.is_dir() and (p / "__init__.py").exists())
 
 
-def _patches_pclient(plugin_dir: Path) -> bool:
-    """扫插件顶层源码里有没有 pclient，避免把无关插件 import 进来。"""
+def _registers_media_host(plugin_dir: Path) -> bool:
+    """扫插件顶层源码里有没有注册图床或旧版 pclient 补丁，避免把无关插件 import 进来。"""
     for path in plugin_dir.glob("*.py"):
         try:
-            if _UPLOAD_HINT in path.read_text(encoding="utf-8", errors="ignore"):
-                return True
+            source = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
+        if any(hint in source for hint in _UPLOAD_HINTS):
+            return True
     return False
 
 
@@ -427,7 +429,7 @@ def upload_plugin_names() -> list[str]:
         name = plugin_dir.name
         if name in names or name == _PLUGIN_DIR.name:
             continue
-        if _patches_pclient(plugin_dir):
+        if _registers_media_host(plugin_dir):
             names.append(name)
     return names
 
@@ -448,6 +450,8 @@ def _upload_hooks(registry: str) -> list[Any]:
 
 def load_upload_plugins() -> list[str]:
     """加载会接管图片上传的插件。"""
+    from gsuid_core.utils.upload import get_media_host_registry
+
     for name in upload_plugin_names():
         if name in _ACTIVE_UPLOAD_PLUGINS:
             continue
@@ -458,12 +462,18 @@ def load_upload_plugins() -> list[str]:
         except Exception as e:
             logger.warning(f"[QQBotUID] 插件 {name} 加载失败，跳过: {e}")
             continue
-        after = getattr(sys.modules.get("gsuid_core.segment"), "pclient", None)
-        if after is before:
-            logger.debug(f"[QQBotUID] 插件 {name} 没接管图片上传，忽略")
+        entries = [d for d in get_media_host_registry().list_all() if d.plugin_name == name]
+        if entries:
+            _ACTIVE_UPLOAD_PLUGINS.append(name)
+            logger.info(f"[QQBotUID] 图床插件 {name} 已注册核心图床驱动: {[d.driver_key for d in entries]}")
             continue
-        _ACTIVE_UPLOAD_PLUGINS.append(name)
-        logger.info(f"[QQBotUID] 图床插件 {name} 已接管上传，pclient={type(after).__name__}")
+        after = getattr(sys.modules.get("gsuid_core.segment"), "pclient", None)
+        if after is not before:
+            _ACTIVE_UPLOAD_PLUGINS.append(name)
+            _LEGACY_UPLOAD_PLUGINS.append(name)
+            logger.info(f"[QQBotUID] 图床插件 {name} 通过旧版 pclient 接管上传，pclient={type(after).__name__}")
+            continue
+        logger.debug(f"[QQBotUID] 插件 {name} 没有注册核心图床驱动也没接管 pclient，忽略")
     collect_upload_configs()
     return list(_ACTIVE_UPLOAD_PLUGINS)
 
@@ -517,8 +527,8 @@ def drop_upload_hooks(name: str) -> None:
 
 
 def repatch_upload_plugins() -> None:
-    """segment 被 reload 后 pclient 会退回原始客户端，补丁重新打一次。"""
-    for name in _ACTIVE_UPLOAD_PLUGINS:
+    """segment 被 reload 后旧版插件的 pclient 补丁会丢，重新打一次。"""
+    for name in _LEGACY_UPLOAD_PLUGINS:
         key = f"gsuid_core.plugins.{name}"
         module = sys.modules.get(key)
         patch = getattr(module, "_do_patch", None) if module is not None else None
@@ -669,7 +679,10 @@ class Daemon:
         await start_upload_plugins()
         self._pic = _pic_stamp()
         self._plugin_cfg = _plugin_cfg_stamp()
-        logger.info(f"[QQBotUID] 图床配置有变动，已重建客户端 pclient={type(segment.pclient).__name__}")
+        logger.info(
+            f"[QQBotUID] 图床配置有变动，已重载图床插件: {_ACTIVE_UPLOAD_PLUGINS} "
+            f"pclient={type(getattr(segment, 'pclient', None)).__name__}"
+        )
 
     async def _reconnect(self, url: str) -> None:
         if self.bridge is not None:
