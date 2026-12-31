@@ -300,6 +300,15 @@ async def qqbotuid_push_job_stop(job_id: str):
     return {"status": 0, "msg": "ok", "data": job}
 
 
+@api.post("/push/job/{job_id}/dismiss")
+async def qqbotuid_push_job_dismiss(job_id: str):
+    try:
+        job = push_manager.dismiss(job_id)
+    except PushError as e:
+        return {"status": 1, "msg": str(e), "data": None}
+    return {"status": 0, "msg": "ok", "data": job}
+
+
 @api.get("/decoration")
 async def qqbotuid_get_decoration(appid: str = Query("", max_length=128)):
     """消息追加配置：按 AppID 区分；本地保存，不进早柚插件配置也不提交 QQ。"""

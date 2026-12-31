@@ -10,6 +10,7 @@ from io import BytesIO
 from typing import Any, Set, List, Dict, Tuple, Optional
 from dataclasses import field, dataclass
 from datetime import date, timedelta
+from functools import partial
 
 from PIL import Image
 from sqlmodel import col, select
@@ -527,6 +528,7 @@ async def list_recent_targets(appid: str, target_type: Any, days: Any = RECENT_D
             "target_type": kind,
             "days": window,
             "total": len(groups),
+            "interval_ms": proactive_interval_ms(kind),
             "targets": groups,
         }
 
@@ -546,6 +548,7 @@ async def list_recent_targets(appid: str, target_type: Any, days: Any = RECENT_D
         "target_type": kind,
         "days": window,
         "total": len(targets),
+        "interval_ms": proactive_interval_ms(kind),
         "targets": targets,
     }
 
@@ -576,13 +579,23 @@ async def send_push_test(appid: str, target_type: Any, target_ids: Any, content:
                 raise PushError(f"测试群 {target} 未在群状态中开启主动消息，不能推送")
     adapter = _adapter_for(row)
     extra = load_push_extra(row.appid)
-    results: List[Dict[str, Any]] = []
+
+    async def send_one(target: str) -> Dict[str, Any]:
+        try:
+            ok, message_id, error = await adapter.proactive.enqueue(
+                kind,
+                partial(_send_with, adapter, kind, target, text, extra),
+            )
+        except Exception as e:
+            ok, message_id, error = False, "", str(e)
+        logger.info(f"[QQBotUID] 批量推送测试: {kind}/{target} ok={ok} error={error!r}")
+        return {"target_id": target, "ok": ok, "message_id": message_id, "error": error}
+
     try:
-        for target in targets:
-            ok, message_id, error = await _send_with(adapter, kind, target, text, extra)
-            results.append({"target_id": target, "ok": ok, "message_id": message_id, "error": error})
-            logger.info(f"[QQBotUID] 批量推送测试: {kind}/{target} ok={ok} error={error!r}")
+        results = await asyncio.gather(*(send_one(target) for target in targets))
     finally:
+        with contextlib.suppress(Exception):
+            await adapter.proactive.close()
         await adapter.tm.aclose()
     failed = [item for item in results if not item["ok"]]
     return {
@@ -695,26 +708,43 @@ class PushManager:
     async def _run(self, job: PushJob, row: BotRow) -> None:
         adapter = _adapter_for(row)
         extra = load_push_extra(row.appid)
-        interval = proactive_interval_ms(job.target_type) / 1000.0
-        last = 0.0
+        inflight: Set[asyncio.Task] = set()
+
+        async def tracked_send(target: str) -> Tuple[bool, str, str]:
+            task = asyncio.current_task()
+            if task is not None:
+                inflight.add(task)
+            try:
+                return await _send_with(adapter, job.target_type, target, job.content, extra)
+            finally:
+                if task is not None:
+                    inflight.discard(task)
+
+        async def send_one(target: str) -> None:
+            if job.status != "running":
+                return
+            try:
+                ok, _, error = await adapter.proactive.enqueue(
+                    job.target_type,
+                    partial(tracked_send, target),
+                )
+            except Exception as e:
+                ok, error = False, str(e)
+            if ok:
+                job.sent += 1
+            else:
+                job.failed += 1
+                if len(job.errors) < MAX_ERRORS:
+                    job.errors.append({"target": target, "error": error})
+                logger.warning(f"[QQBotUID] 批量推送发送失败（{job.target_type}/{target}）: {error}")
+            processed = job.sent + job.failed
+            if processed % 500 == 0:
+                logger.info(
+                    f"[QQBotUID] 批量推送进度: {processed}/{job.total} 成功={job.sent} 失败={job.failed}"
+                )
+
         try:
-            for target in job.targets:
-                if job.status != "running":
-                    break
-                wait = interval - (time.monotonic() - last)
-                if wait > 0:
-                    await asyncio.sleep(wait)
-                if job.status != "running":
-                    break
-                last = time.monotonic()
-                ok, _, error = await _send_with(adapter, job.target_type, target, job.content, extra)
-                if ok:
-                    job.sent += 1
-                else:
-                    job.failed += 1
-                    if len(job.errors) < MAX_ERRORS:
-                        job.errors.append({"target": target, "error": error})
-                    logger.warning(f"[QQBotUID] 批量推送发送失败（{job.target_type}/{target}）: {error}")
+            await asyncio.gather(*(send_one(target) for target in job.targets))
             if job.status == "running":
                 job.status = "done"
         except asyncio.CancelledError:
@@ -727,7 +757,13 @@ class PushManager:
                 job.errors.append({"target": "", "error": str(e)})
             logger.warning(f"[QQBotUID] 批量推送异常: {e}")
         finally:
+            pending = [task for task in inflight if not task.done()]
+            if pending:
+                with contextlib.suppress(Exception):
+                    await asyncio.gather(*pending, return_exceptions=True)
             job.finished_at = time.time()
+            with contextlib.suppress(Exception):
+                await adapter.proactive.close()
             with contextlib.suppress(Exception):
                 await adapter.tm.aclose()
             logger.info(
@@ -744,6 +780,17 @@ class PushManager:
         job.status = "stopped"
         if job.task is not None and not job.task.done():
             job.task.cancel()
+        return job.payload()
+
+    def dismiss(self, job_id: str) -> Dict[str, Any]:
+        """清除已结束任务的记录。"""
+        job_id = str(job_id or "").strip()
+        job = next((item for item in self._jobs.values() if item.id == job_id), None)
+        if job is None:
+            raise PushError("推送任务不存在或已结束")
+        if job.status == "running":
+            raise PushError("推送任务尚未结束，请先取消任务")
+        self._jobs.pop((job.appid, job.target_type), None)
         return job.payload()
 
 

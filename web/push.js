@@ -56,8 +56,8 @@
       days: loadDays(),
       preview: loadPreview(),
       recent: {
-        direct: { loadedFor: '', loading: false, error: '', targets: [], serial: 0 },
-        group: { loadedFor: '', loading: false, error: '', targets: [], serial: 0 },
+        direct: { loadedFor: '', loading: false, error: '', targets: [], intervalMs: 0, serial: 0 },
+        group: { loadedFor: '', loading: false, error: '', targets: [], intervalMs: 0, serial: 0 },
       },
       settings: { appid: '', test_users: [], test_groups: [] },
       settingsDraft: { test_users: [], test_groups: [] },
@@ -354,6 +354,7 @@
       recent.loading = false;
       recent.error = '';
       recent.targets = [];
+      recent.intervalMs = 0;
       renderRecentState(kind);
     }
 
@@ -378,6 +379,7 @@
           + '&target_type=' + encodeURIComponent(kind) + '&days=' + recentDays(kind));
         if (serial !== recent.serial) return;
         recent.targets = (data && data.targets) || [];
+        recent.intervalMs = Number(data && data.interval_ms) || 0;
         recent.loadedFor = key;
       } catch (error) {
         if (serial !== recent.serial) return;
@@ -399,6 +401,27 @@
       if (!state.users.length) return ids;
       var allowed = new Set(state.users);
       return ids.filter(function (id) { return allowed.has(id); });
+    }
+
+    function formatEstimate(count, intervalMs) {
+      if (!count || !intervalMs) return '';
+      var seconds = count * intervalMs / 1000;
+      var text;
+      if (seconds < 60) {
+        text = Math.max(1, Math.round(seconds)) + ' 秒';
+      } else if (seconds < 3600) {
+        var mins = Math.round(seconds / 60);
+        text = mins >= 60 ? '1 小时' : mins + ' 分钟';
+      } else {
+        var hours = Math.floor(seconds / 3600);
+        var minutes = Math.round((seconds % 3600) / 60);
+        if (minutes >= 60) {
+          hours += 1;
+          minutes = 0;
+        }
+        text = minutes ? hours + ' 小时 ' + minutes + ' 分钟' : hours + ' 小时';
+      }
+      return '（预计约 ' + text + '）';
     }
 
     function renderRecentState(kind) {
@@ -433,12 +456,15 @@
         var total = recent.targets.length;
         if (state.users.length) {
           var matched = recentDirectIds().length;
-          status.textContent = '近 ' + days + ' 天活跃 ' + total + ' 个，CSV 命中 ' + matched + ' 个。';
+          status.textContent = '近 ' + days + ' 天活跃 ' + total + ' 个，CSV 命中 ' + matched + ' 个。'
+            + formatEstimate(matched, recent.intervalMs);
         } else {
-          status.textContent = '近 ' + days + ' 天活跃 ' + total + ' 个。';
+          status.textContent = '近 ' + days + ' 天活跃 ' + total + ' 个。'
+            + formatEstimate(total, recent.intervalMs);
         }
       } else {
-        status.textContent = '近 ' + days + ' 天活跃 ' + recent.targets.length + ' 个。';
+        status.textContent = '近 ' + days + ' 天活跃 ' + recent.targets.length + ' 个。'
+          + formatEstimate(recent.targets.length, recent.intervalMs);
       }
     }
 
@@ -1412,7 +1438,7 @@
         if (state.appid !== appid) return;
         ['direct', 'group'].forEach(function (type, index) {
           var job = results[index] && results[index].job;
-          state.jobs[type] = job && job.status === 'running' ? job : null;
+          state.jobs[type] = job || null;
         });
       } catch (error) {
         // 读取当前任务失败不影响页面其他操作
@@ -1522,9 +1548,14 @@
         return;
       }
       box.hidden = false;
+      var running = job.status === 'running';
+      var stopBtn = $('pushJobStop');
+      stopBtn.textContent = running ? '取消任务' : '完成';
+      stopBtn.classList.toggle('danger', running);
+      stopBtn.classList.toggle('primary', !running);
       var processed = (job.sent || 0) + (job.failed || 0);
       var percent = job.total ? Math.min(100, Math.round(processed / job.total * 100)) : 0;
-      var statusText = job.status === 'running' ? '进行中'
+      var statusText = running ? '进行中'
         : job.status === 'done' ? '已完成'
           : job.status === 'stopped' ? '已取消' : '异常结束';
       $('pushJobTitle').textContent = '推送进度 · ' + (job.target_type === 'direct' ? '私聊' : '群聊') + ' · ' + statusText;
@@ -1572,6 +1603,27 @@
       });
     }
 
+    async function dismissJob() {
+      var job = currentJob();
+      if (!job || job.status === 'running') return;
+      var type = state.tab;
+      try {
+        await ui.api('/push/job/' + encodeURIComponent(job.id) + '/dismiss', { method: 'POST' });
+        state.jobs[type] = null;
+        stopPolling();
+        renderJob();
+      } catch (error) {
+        ui.toast('清除推送记录失败：' + (error.message || '请求失败'), true);
+      }
+    }
+
+    function handleJobButton() {
+      var job = currentJob();
+      if (!job) return;
+      if (job.status === 'running') stopJob();
+      else dismissJob();
+    }
+
     function updateButtons() {
       var job = currentJob();
       var running = Boolean(job && job.status === 'running');
@@ -1590,7 +1642,7 @@
       $('pushDirectRecentRefresh').disabled = state.recent.direct.loading || !state.appid;
       $('pushGroupRecentRefresh').disabled = state.recent.group.loading || !state.appid;
       $('pushClearUsers').hidden = !state.users.length;
-      $('pushJobStop').hidden = !running;
+      $('pushJobStop').hidden = !job;
     }
 
     async function open() {
@@ -1751,7 +1803,7 @@
     });
     $('pushSaveSettings').addEventListener('click', saveSettings);
     $('pushStartBtn').addEventListener('click', startFormal);
-    $('pushJobStop').addEventListener('click', stopJob);
+    $('pushJobStop').addEventListener('click', handleJobButton);
     $('pushContent').addEventListener('input', function () {
       clearTestResult();
       renderPreview();

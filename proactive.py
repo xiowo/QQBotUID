@@ -8,6 +8,8 @@ from gsuid_core.logger import logger
 from .config import proactive_interval_ms
 
 ProactiveJob = Callable[[], Awaitable[Any]]
+# enqueue 进来的 future 用来把这条消息的发送结果 / 异常交还给调用方。
+_QueueItem = Tuple[ProactiveJob, Optional["asyncio.Future[Any]"]]
 
 # 群内回复与私聊回复的被动
 PASSIVE_WINDOW_SECONDS = 3600.0
@@ -132,16 +134,26 @@ class ProactiveLane:
     def __init__(self, scene: str, interval_ms: Optional[int] = None) -> None:
         self.scene = scene
         self._interval_ms = interval_ms
-        self._queue: List[ProactiveJob] = []
+        self._queue: List[_QueueItem] = []
         self._worker: Optional["asyncio.Task[None]"] = None
         self._tasks: Set["asyncio.Task[Any]"] = set()
         self._last_sent = 0.0
 
     def submit(self, job: ProactiveJob, front: bool = False) -> None:
+        self._enqueue(job, None, front)
+
+    async def enqueue(self, job: ProactiveJob, front: bool = False) -> Any:
+        """把一次主动发送排进队列，等它真正发完后原样返回 job 的返回值。"""
+        loop = asyncio.get_running_loop()
+        future: "asyncio.Future[Any]" = loop.create_future()
+        self._enqueue(job, future, front)
+        return await future
+
+    def _enqueue(self, job: ProactiveJob, future: Optional["asyncio.Future[Any]"], front: bool) -> None:
         if front:
-            self._queue.insert(0, job)
+            self._queue.insert(0, (job, future))
         else:
-            self._queue.append(job)
+            self._queue.append((job, future))
         if self._worker is None or self._worker.done():
             self._worker = asyncio.create_task(self._drain(), name=f"QQBotUID.proactive.{self.scene}")
 
@@ -154,30 +166,52 @@ class ProactiveLane:
     async def _drain(self) -> None:
         try:
             while self._queue:
-                job = self._queue.pop(0)
-                wait = self.interval_ms() / 1000 - (time.monotonic() - self._last_sent)
-                if wait > 0:
-                    await asyncio.sleep(wait)
+                job, future = self._queue.pop(0)
+                if future is not None and future.done():
+                    continue
+                try:
+                    wait = self.interval_ms() / 1000 - (time.monotonic() - self._last_sent)
+                    if wait > 0:
+                        await asyncio.sleep(wait)
+                except asyncio.CancelledError:
+                    if future is not None and not future.done():
+                        future.cancel()
+                    raise
+                if future is not None and future.done():
+                    continue
                 self._last_sent = time.monotonic()
-                task = asyncio.create_task(self._run(job))
+                task = asyncio.create_task(self._run(job, future))
                 self._tasks.add(task)
                 task.add_done_callback(self._tasks.discard)
         finally:
             if not self._queue:
                 self._worker = None
 
-    async def _run(self, job: ProactiveJob) -> None:
+    async def _run(self, job: ProactiveJob, future: Optional["asyncio.Future[Any]"]) -> None:
         try:
-            await job()
+            result = await job()
         except asyncio.CancelledError:
+            if future is not None and not future.done():
+                future.cancel()
             raise
         except Exception as e:
-            logger.warning(f"[QQBotUID] 主动消息发送异常({self.scene}): {e}")
+            if future is None:
+                logger.warning(f"[QQBotUID] 主动消息发送异常({self.scene}): {e}")
+            elif future.done():
+                logger.warning(f"[QQBotUID] 主动消息队列({self.scene})发送异常且无人接收: {e!r}")
+            else:
+                future.set_exception(e)
+            return
+        if future is not None and not future.done():
+            future.set_result(result)
 
     async def close(self) -> None:
         worker, self._worker = self._worker, None
         dropped = len(self._queue)
-        self._queue.clear()
+        while self._queue:
+            _, queued = self._queue.pop(0)
+            if queued is not None and not queued.done():
+                queued.cancel()
         if worker is not None:
             worker.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -207,6 +241,9 @@ class ProactiveDispatcher:
 
     def submit(self, target_type: Optional[str], job: ProactiveJob, front: bool = False) -> None:
         self.lane_for(target_type).submit(job, front)
+
+    async def enqueue(self, target_type: Optional[str], job: ProactiveJob, front: bool = False) -> Any:
+        return await self.lane_for(target_type).enqueue(job, front)
 
     async def close(self) -> None:
         await asyncio.gather(self.direct.close(), self.group.close(), self.channel.close())
